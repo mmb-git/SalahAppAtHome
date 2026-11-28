@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TASARIM: tek bir vakit satırı (6 kez kopyalanır) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:layout_marginTop="@dimen/row_margin"
+    android:layout_marginBottom="@dimen/row_margin"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/row_padding"
+    android:paddingEnd="@dimen/row_padding">
+
+    <TextView
+        android:id="@+id/row_name"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textColor="@color/row_text"
+        android:textSize="@dimen/row_name_size" />
+
+    <TextView
+        android:id="@+id/row_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="--:--"
+        android:textColor="@color/row_text"
+        android:textSize="@dimen/row_time_size"
+        android:textStyle="bold" />
+</LinearLayout>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TASARIM: yazı boyutları ve boşluklar burada -->
+<resources>
+    <dimen name="screen_padding">24dp</dimen>
+
+    <dimen name="city_size">28sp</dimen>
+    <dimen name="clock_size">120sp</dimen>
+    <dimen name="seconds_size">40sp</dimen>
+    <dimen name="date_size">28sp</dimen>
+    <dimen name="hijri_size">26sp</dimen>
+    <dimen name="next_label_size">26sp</dimen>
+    <dimen name="countdown_size">72sp</dimen>
+    <dimen name="status_size">18sp</dimen>
+
+    <dimen name="row_name_size">40sp</dimen>
+    <dimen name="row_time_size">46sp</dimen>
+    <dimen name="row_padding">28dp</dimen>
+    <dimen name="row_margin">4dp</dimen>
+    <dimen name="row_radius">14dp</dimen>
+</resources>

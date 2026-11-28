@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TASARIM: bütün renkler burada -->
+<resources>
+    <color name="bg">#0B1712</color>
+    <color name="accent">#D4AF37</color>
+    <color name="text">#F2F2F2</color>
+    <color name="muted">#9AA8A0</color>
+
+    <!-- Vakit satırları -->
+    <color name="row_text">#F2F2F2</color>
+    <color name="row_next_text">#D4AF37</color>
+    <color name="row_current_bg">#D4AF37</color>
+    <color name="row_current_text">#0B1712</color>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TASARIM: içinde bulunulan vaktin kutusu -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/row_current_bg" />
+    <corners android:radius="@dimen/row_radius" />
+</shape>
