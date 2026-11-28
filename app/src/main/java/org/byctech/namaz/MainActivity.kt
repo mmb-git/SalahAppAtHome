@@ -1,16 +1,25 @@
 package org.byctech.namaz
 
 import android.app.Activity
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.TextUtils
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.ForegroundColorSpan
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
-import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.TextView
+import org.json.JSONObject
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -19,6 +28,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
 
@@ -29,31 +39,27 @@ class MainActivity : Activity() {
     private val dateFmt = DateTimeFormatter.ofPattern("d MMMM yyyy, EEEE", tr)
     private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
 
-    // Renkler res/values/colors.xml'den okunur
-    private var colorRow = 0
-    private var colorNext = 0
-    private var colorCurrent = 0
-
     private val handler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var repo: PrayerRepository
+    private lateinit var theme: Theme
+    private var design: DesignLayout? = null
 
     private var days: Map<LocalDate, DayTimes> = emptyMap()
     private var lastSuccessDate: LocalDate? = null
     private var lastAttemptMillis = 0L
     private var loading = false
+    private var statusText = ""
 
-    private lateinit var clockView: TextView
-    private lateinit var secondsView: TextView
-    private lateinit var dateView: TextView
-    private lateinit var hijriView: TextView
-    private lateinit var nextLabelView: TextView
-    private lateinit var countdownView: TextView
-    private lateinit var statusView: TextView
-
-    private val rows = ArrayList<LinearLayout>()
-    private val rowNames = ArrayList<TextView>()
-    private val rowTimes = ArrayList<TextView>()
+    // Ekrandaki öğeler (her türden birden fazla olabilir)
+    private val scalers = ArrayList<(Float) -> Unit>()
+    private val clocks = ArrayList<Pair<TextView, JSONObject>>()
+    private val dateViews = ArrayList<TextView>()
+    private val hijriViews = ArrayList<TextView>()
+    private val nextLabelViews = ArrayList<TextView>()
+    private val countdownViews = ArrayList<TextView>()
+    private val statusViews = ArrayList<TextView>()
+    private val prayerLists = ArrayList<PrayerListView>()
 
     private val tick = object : Runnable {
         override fun run() {
@@ -66,22 +72,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        setContentView(R.layout.activity_main)
-
         repo = PrayerRepository(this)
-        clockView = findViewById(R.id.clock)
-        secondsView = findViewById(R.id.seconds)
-        dateView = findViewById(R.id.date)
-        hijriView = findViewById(R.id.hijri)
-        nextLabelView = findViewById(R.id.next_label)
-        countdownView = findViewById(R.id.countdown)
-        statusView = findViewById(R.id.status)
-        findViewById<TextView>(R.id.city).text = Config.CITY_NAME
-
-        colorRow = getColor(R.color.row_text)
-        colorNext = getColor(R.color.row_next_text)
-        colorCurrent = getColor(R.color.row_current_text)
-        buildRows()
 
         // Önce kayıtlı vakitleri göster, internetten sonra yenilenir
         val thisMonth = YearMonth.now(zone)
@@ -89,6 +80,19 @@ class MainActivity : Activity() {
         repo.cachedMonth(thisMonth)?.let { cached.putAll(it) }
         repo.cachedMonth(thisMonth.plusMonths(1))?.let { cached.putAll(it) }
         days = cached
+
+        try {
+            theme = Theme.load(this)
+            setContentView(buildUi())
+        } catch (e: Exception) {
+            setContentView(TextView(this).apply {
+                text = "tema.json okunamadı:\n${e.message}"
+                textSize = 24f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.BLACK)
+            })
+        }
     }
 
     override fun onResume() {
@@ -112,35 +116,137 @@ class MainActivity : Activity() {
         if (hasFocus) hideSystemBars()
     }
 
-    /** Satır tasarımı: res/layout/item_prayer_row.xml */
-    private fun buildRows() {
-        val container = findViewById<LinearLayout>(R.id.rows)
-        for (name in Names.PRAYERS) {
-            val row = layoutInflater.inflate(R.layout.item_prayer_row, container, false) as LinearLayout
-            row.findViewById<TextView>(R.id.row_name).text = name
-            container.addView(row)
-            rows += row
-            rowNames += row.findViewById<TextView>(R.id.row_name)
-            rowTimes += row.findViewById<TextView>(R.id.row_time)
+    // ---------- Arayüzü tema.json'dan kur ----------
+
+    private fun buildUi(): DesignLayout {
+        val root = DesignLayout(this, theme.designW, theme.designH)
+        design = root
+        val bg = theme.background
+        root.setBackgroundColor(theme.color(bg.optString("color", "@bg"), Color.BLACK))
+
+        decodeDataUrl(bg.optString("image", ""))?.let { bmp ->
+            root.addView(ImageView(this).apply {
+                setImageBitmap(bmp)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            })
         }
+        val dim = bg.optDouble("dim", 0.0).toFloat().coerceIn(0f, 1f)
+        if (dim > 0f) {
+            root.addView(View(this).apply { setBackgroundColor(Color.argb((dim * 255).toInt(), 0, 0, 0)) })
+        }
+        val motif = bg.optString("motif", "none")
+        if (motif != "none") {
+            val mv = MotifView(
+                this, motif,
+                theme.color(bg.optString("motifColor", "@accent"), Color.WHITE),
+                bg.optDouble("motifOpacity", 0.08).toFloat()
+            )
+            scalers += { s -> mv.scale = s; mv.invalidate() }
+            root.addView(mv)
+        }
+
+        for (i in 0 until theme.elements.length()) {
+            val e = theme.elements.optJSONObject(i) ?: continue
+            if (!e.optBoolean("visible", true)) continue
+            val view = createElement(e) ?: continue
+            view.alpha = e.optDouble("opacity", 1.0).toFloat()
+            root.addView(
+                view,
+                DesignLayout.LP(
+                    e.optDouble("x", 0.0).toFloat(), e.optDouble("y", 0.0).toFloat(),
+                    e.optDouble("w", 100.0).toFloat(), e.optDouble("h", 50.0).toFloat()
+                )
+            )
+        }
+
+        root.onScaleChanged = { s ->
+            root.post {
+                scalers.forEach { it(s) }
+                render()
+            }
+        }
+        return root
     }
 
+    private fun createElement(e: JSONObject): View? = when (e.optString("type")) {
+        "clock" -> textView(e, "@text").also { clocks += it to e }
+        "city" -> textView(e, "@accent").also { it.text = e.optString("text", "").ifEmpty { Config.CITY_NAME } }
+        "date" -> textView(e, "@text").also { dateViews += it }
+        "hijri" -> textView(e, "@accent").also { hijriViews += it }
+        "nextLabel" -> textView(e, "@muted").also { nextLabelViews += it }
+        "countdown" -> textView(e, "@accent").also { countdownViews += it }
+        "status" -> textView(e, "@muted").also { statusViews += it }
+        "text" -> textView(e, "@text", multiLine = true).also { it.text = e.optString("text", "") }
+        "line" -> View(this).apply { setBackgroundColor(theme.color(e.optString("color", "@accent"), Color.WHITE)) }
+        "icon" -> decodeDataUrl(e.optString("png", ""))?.let { bmp ->
+            ImageView(this).apply {
+                setImageBitmap(bmp)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+        }
+        "prayers" -> PrayerListView(this, e, theme).also { pv ->
+            prayerLists += pv
+            scalers += { s -> pv.applyScale(s) }
+        }
+        else -> null
+    }
+
+    private fun textView(e: JSONObject, defColor: String, multiLine: Boolean = false): TextView {
+        val tv = TextView(this)
+        tv.setTextColor(theme.color(e.optString("color", defColor), Color.WHITE))
+        tv.typeface = Fonts.of(e.optString("font", "sans"), e.optBoolean("bold", false))
+        tv.includeFontPadding = false
+        val h = when (e.optString("align", "center")) {
+            "left" -> Gravity.START
+            "right" -> Gravity.END
+            else -> Gravity.CENTER_HORIZONTAL
+        }
+        tv.gravity = h or Gravity.CENTER_VERTICAL
+        if (!multiLine) {
+            tv.setSingleLine(true)
+            tv.ellipsize = TextUtils.TruncateAt.END
+        }
+        val size = e.optDouble("size", 30.0).toFloat()
+        scalers += { s -> tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * s) }
+        return tv
+    }
+
+    private fun clockText(now: LocalDateTime, e: JSONObject): CharSequence {
+        val sb = SpannableStringBuilder(now.format(clockFmt))
+        val secSize = e.optDouble("secondsSize", 0.0).toFloat()
+        if (secSize > 0f) {
+            val start = sb.length
+            sb.append(" ").append(now.format(secFmt))
+            val px = (secSize * (design?.scale ?: 1f)).roundToInt().coerceAtLeast(1)
+            sb.setSpan(AbsoluteSizeSpan(px), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(
+                ForegroundColorSpan(theme.color(e.optString("secondsColor", "@muted"), Color.GRAY)),
+                start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        return sb
+    }
+
+    // ---------- Her saniye ----------
+
     private fun render() {
+        if (design == null) return
         val now = LocalDateTime.now(zone)
-        clockView.text = now.format(clockFmt)
-        secondsView.text = now.format(secFmt)
-        dateView.text = now.format(dateFmt)
+        for ((tv, e) in clocks) tv.text = clockText(now, e)
+        dateViews.forEach { it.text = now.format(dateFmt) }
+        statusViews.forEach { it.text = statusText }
 
         val today = days[now.toLocalDate()]
         if (today == null) {
-            hijriView.text = ""
-            nextLabelView.text = "Vakitler yükleniyor…"
-            countdownView.text = "--:--:--"
-            rowTimes.forEach { it.text = "--:--" }
+            hijriViews.forEach { it.text = "" }
+            nextLabelViews.forEach { it.text = "Vakitler yükleniyor…" }
+            countdownViews.forEach { it.text = "--:--:--" }
+            prayerLists.forEach { it.update(null, -1, -1) }
             return
         }
 
-        hijriView.text = "${today.hijriDay} ${Names.HIJRI_MONTHS[today.hijriMonth - 1]} ${today.hijriYear}"
+        val hijri = "${today.hijriDay} ${Names.HIJRI_MONTHS[today.hijriMonth - 1]} ${today.hijriYear}"
+        hijriViews.forEach { it.text = hijri }
 
         val nowTime = now.toLocalTime()
         var nextIdx = today.times.indexOfFirst { it.isAfter(nowTime) }
@@ -154,31 +260,21 @@ class MainActivity : Activity() {
         }
         // İçinde bulunduğumuz vakit. İmsaktan önce ve yatsıdan sonra = Yatsı
         val currentIdx = if (nextIdx == 0) 5 else nextIdx - 1
-
-        for (i in rows.indices) {
-            rowTimes[i].text = today.times[i].format(timeFmt)
-            val isCurrent = i == currentIdx
-            if (isCurrent) rows[i].setBackgroundResource(R.drawable.row_current_bg) else rows[i].background = null
-            val c = when {
-                isCurrent -> colorCurrent
-                i == nextIdx -> colorNext
-                else -> colorRow
-            }
-            rowNames[i].setTextColor(c)
-            rowTimes[i].setTextColor(c)
-        }
+        val timeTexts = today.times.map { it.format(timeFmt) }
+        prayerLists.forEach { it.update(timeTexts, currentIdx, nextIdx) }
 
         if (nextAt != null) {
             val s = Duration.between(now, nextAt).seconds.coerceAtLeast(0)
-            countdownView.text = String.format(
-                Locale.US, "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60
-            )
-            nextLabelView.text = "${Names.PRAYERS[nextIdx]} vaktine kalan"
+            val cd = String.format(Locale.US, "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+            countdownViews.forEach { it.text = cd }
+            nextLabelViews.forEach { it.text = "${Names.PRAYERS[nextIdx]} vaktine kalan" }
         } else {
-            countdownView.text = "--:--:--"
-            nextLabelView.text = "Yarının vakitleri bekleniyor"
+            countdownViews.forEach { it.text = "--:--:--" }
+            nextLabelViews.forEach { it.text = "Yarının vakitleri bekleniyor" }
         }
     }
+
+    // ---------- Vakitleri yükle ----------
 
     /** Günde bir kez yeniler. Başarısız olursa: veri yoksa her dakika, varsa saatte bir dener. */
     private fun maybeReload() {
@@ -209,7 +305,7 @@ class MainActivity : Activity() {
                 loading = false
                 if (merged.isNotEmpty()) days = merged
                 if (ok) lastSuccessDate = LocalDate.now(zone)
-                statusView.text = if (ok) "" else "İnternet yok, kayıtlı vakitler gösteriliyor"
+                statusText = if (ok) "" else "İnternet yok, kayıtlı vakitler gösteriliyor"
                 render()
             }
         }

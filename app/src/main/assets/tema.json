@@ -1,0 +1,142 @@
+{
+ "version": 1,
+ "screen": {
+  "w": 1280,
+  "h": 800
+ },
+ "palette": {
+  "bg": "#0B1712",
+  "accent": "#D4AF37",
+  "text": "#F2F2F2",
+  "muted": "#9AA8A0",
+  "rowText": "#F2F2F2",
+  "rowNext": "#D4AF37",
+  "rowCurrentBg": "#D4AF37",
+  "rowCurrentText": "#0B1712"
+ },
+ "background": {
+  "color": "@bg",
+  "image": "",
+  "dim": 0,
+  "motif": "none",
+  "motifColor": "@accent",
+  "motifOpacity": 0.08
+ },
+ "elements": [
+  {
+   "type": "city",
+   "x": 40,
+   "y": 140,
+   "w": 620,
+   "h": 40,
+   "size": 28,
+   "color": "@accent",
+   "font": "sans",
+   "bold": false,
+   "align": "center",
+   "text": ""
+  },
+  {
+   "type": "clock",
+   "x": 40,
+   "y": 185,
+   "w": 620,
+   "h": 150,
+   "size": 120,
+   "color": "@text",
+   "font": "sans",
+   "bold": true,
+   "align": "center",
+   "secondsSize": 40,
+   "secondsColor": "@muted"
+  },
+  {
+   "type": "date",
+   "x": 40,
+   "y": 340,
+   "w": 620,
+   "h": 40,
+   "size": 28,
+   "color": "@text",
+   "font": "sans",
+   "bold": false,
+   "align": "center"
+  },
+  {
+   "type": "hijri",
+   "x": 40,
+   "y": 385,
+   "w": 620,
+   "h": 36,
+   "size": 26,
+   "color": "@accent",
+   "font": "sans",
+   "bold": false,
+   "align": "center"
+  },
+  {
+   "type": "line",
+   "x": 240,
+   "y": 445,
+   "w": 220,
+   "h": 2,
+   "color": "@accent"
+  },
+  {
+   "type": "nextLabel",
+   "x": 40,
+   "y": 470,
+   "w": 620,
+   "h": 36,
+   "size": 26,
+   "color": "@muted",
+   "font": "sans",
+   "bold": false,
+   "align": "center"
+  },
+  {
+   "type": "countdown",
+   "x": 40,
+   "y": 510,
+   "w": 620,
+   "h": 95,
+   "size": 72,
+   "color": "@accent",
+   "font": "mono",
+   "bold": true,
+   "align": "center"
+  },
+  {
+   "type": "status",
+   "x": 40,
+   "y": 615,
+   "w": 620,
+   "h": 28,
+   "size": 18,
+   "color": "@muted",
+   "font": "sans",
+   "bold": false,
+   "align": "center"
+  },
+  {
+   "type": "prayers",
+   "x": 690,
+   "y": 24,
+   "w": 566,
+   "h": 752,
+   "orientation": "vertical",
+   "nameSize": 40,
+   "timeSize": 46,
+   "padding": 28,
+   "gap": 8,
+   "radius": 14,
+   "font": "sans",
+   "nameBold": false,
+   "timeBold": true,
+   "rowText": "@rowText",
+   "nextText": "@rowNext",
+   "currentBg": "@rowCurrentBg",
+   "currentText": "@rowCurrentText"
+  }
+ ]
+}

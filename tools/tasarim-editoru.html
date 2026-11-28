@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Byctech · Tasarım Editörü</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #1b1b1b; color: #ddd; display: flex; height: 100vh; overflow: hidden; }
+  #panel { width: 360px; overflow-y: auto; padding: 12px 14px 40px; background: #242424; border-right: 1px solid #333; }
+  #stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; overflow: hidden; }
+  h1 { font-size: 16px; margin: 0 0 6px; }
+  details { border-top: 1px solid #333; padding: 6px 0; }
+  summary { cursor: pointer; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #D4AF37; padding: 4px 0; }
+  label { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin: 5px 0; gap: 8px; }
+  input[type=number] { width: 70px; background: #111; color: #ddd; border: 1px solid #444; border-radius: 4px; padding: 3px; }
+  input[type=range] { width: 120px; }
+  input[type=color] { width: 40px; height: 24px; border: none; background: none; padding: 0; }
+  select, textarea, input[type=text] { background: #111; color: #ddd; border: 1px solid #444; border-radius: 4px; padding: 3px; }
+  textarea { width: 100%; height: 70px; font-size: 14px; }
+  button { margin: 3px 3px 3px 0; padding: 6px 9px; border: 1px solid #444; background: #333; color: #ddd; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  button:hover { background: #444; }
+  button.main { background: #D4AF37; color: #111; border-color: #D4AF37; font-weight: bold; }
+  button.danger { border-color: #844; }
+  .icons { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .icons button { padding: 4px; height: 44px; color: #D4AF37; }
+  .icons svg { width: 100%; height: 100%; }
+  .row2 { display: flex; gap: 4px; align-items: center; }
+  .hint { font-size: 11px; color: #888; line-height: 1.4; }
+  #frameWrap { position: relative; box-shadow: 0 0 0 10px #000, 0 0 0 12px #444; border-radius: 3px; }
+  #screen { width: 1280px; height: 800px; transform-origin: top left; position: absolute; left: 0; top: 0; overflow: hidden; user-select: none; }
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+  .el { position: absolute; display: flex; align-items: center; overflow: hidden; cursor: move; line-height: 1.15; }
+  .el.sel { outline: 2px dashed #3af; outline-offset: 0; overflow: visible; }
+  .el:hover { outline: 1px dashed rgba(80,170,255,.6); }
+  .el .handle { display: none; position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; background: #3af; border: 2px solid #fff; border-radius: 3px; cursor: nwse-resize; }
+  .el.sel .handle { display: block; }
+  .el .txt { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .el.multi .txt { white-space: pre-wrap; }
+  .el svg, .el img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .plist { width: 100%; height: 100%; display: flex; }
+  .cell { flex: 1; display: flex; align-items: center; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #D4AF37; color: #111; padding: 8px 16px; border-radius: 6px; display: none; font-weight: bold; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <h1>🎨 Byctech · Namaz Ekranı</h1>
+  <div class="hint">Öğeleri fareyle sürükle, sağ alt köşedeki mavi kareden büyüt. Ok tuşları: 1 px (Shift: 10 px). Delete: sil. Ctrl+Z: geri al.</div>
+
+  <details open id="selBox"><summary>Seçili öğe</summary><div id="props"><div class="hint">Ekranda bir öğeye tıkla.</div></div></details>
+
+  <details open><summary>Ekle</summary>
+    <div id="addBtns"></div>
+    <div class="hint" style="margin-top:6px">İkonlar:</div>
+    <div class="icons" id="iconLib"></div>
+    <button onclick="document.getElementById('upIcon').click()">📂 Kendi ikonunu yükle (SVG/PNG)</button>
+    <input type="file" id="upIcon" accept=".svg,.png,image/svg+xml,image/png" style="display:none" onchange="uploadIcon(this)">
+  </details>
+
+  <details><summary>Renk teması</summary>
+    <div id="presets"></div>
+    <div id="palette"></div>
+  </details>
+
+  <details><summary>Arka plan</summary>
+    <button onclick="document.getElementById('upBg').click()">🖼️ Arka plan resmi yükle</button>
+    <button class="danger" onclick="T.background.image='';changed()">Resmi kaldır</button>
+    <input type="file" id="upBg" accept="image/*" style="display:none" onchange="uploadBg(this)">
+    <label>Karartma <input type="range" id="bgDim" min="0" max="90"><span id="bgDimV" class="hint"></span></label>
+    <label>Motif
+      <select id="bgMotif">
+        <option value="none">Yok</option><option value="stars">Sekiz köşeli yıldız</option>
+        <option value="dots">Noktalar</option><option value="grid">Kafes</option><option value="arch">Kemerler</option>
+      </select></label>
+    <label>Motif rengi <span id="bgMotifColor"></span></label>
+    <label>Motif belirginliği <input type="range" id="bgMotifOp" min="0" max="50"><span id="bgMotifOpV" class="hint"></span></label>
+  </details>
+
+  <details open><summary>Kaydet</summary>
+    <button class="main" onclick="exportTheme()">📦 tema.json indir</button>
+    <button onclick="document.getElementById('imp').click()">📂 tema.json aç</button>
+    <input type="file" id="imp" accept=".json" style="display:none" onchange="importTheme(this)">
+    <button class="danger" onclick="if(confirm('Varsayılan tasarıma dönülsün mü?')){pushHist();T=clone(DEFAULT);sel=-1;changed(true)}">↺ Sıfırla</button>
+    <label><span>Izgaraya yapıştır (8 px)</span><input type="checkbox" id="snap" checked></label>
+    <div class="hint">İndirdiğin <b>tema.json</b>'u GitHub'da <b>app/src/main/assets/</b> klasörüne yükle (eskisinin üstüne). Yeni APK kendiliğinden derlenir.<br>Çalışman bu tarayıcıda otomatik saklanır.</div>
+  </details>
+</div>
+
+<div id="stage"><div id="frameWrap"><div id="screen"></div></div></div>
+<div id="toast"></div>
+
+<script>
+const DEFAULT = {"version": 1, "screen": {"w": 1280, "h": 800}, "palette": {"bg": "#0B1712", "accent": "#D4AF37", "text": "#F2F2F2", "muted": "#9AA8A0", "rowText": "#F2F2F2", "rowNext": "#D4AF37", "rowCurrentBg": "#D4AF37", "rowCurrentText": "#0B1712"}, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.08}, "elements": [{"type": "city", "x": 40, "y": 140, "w": 620, "h": 40, "size": 28, "color": "@accent", "font": "sans", "bold": false, "align": "center", "text": ""}, {"type": "clock", "x": 40, "y": 185, "w": 620, "h": 150, "size": 120, "color": "@text", "font": "sans", "bold": true, "align": "center", "secondsSize": 40, "secondsColor": "@muted"}, {"type": "date", "x": 40, "y": 340, "w": 620, "h": 40, "size": 28, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "hijri", "x": 40, "y": 385, "w": 620, "h": 36, "size": 26, "color": "@accent", "font": "sans", "bold": false, "align": "center"}, {"type": "line", "x": 240, "y": 445, "w": 220, "h": 2, "color": "@accent"}, {"type": "nextLabel", "x": 40, "y": 470, "w": 620, "h": 36, "size": 26, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "countdown", "x": 40, "y": 510, "w": 620, "h": 95, "size": 72, "color": "@accent", "font": "mono", "bold": true, "align": "center"}, {"type": "status", "x": 40, "y": 615, "w": 620, "h": 28, "size": 18, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "prayers", "x": 690, "y": 24, "w": 566, "h": 752, "orientation": "vertical", "nameSize": 40, "timeSize": 46, "padding": 28, "gap": 8, "radius": 14, "font": "sans", "nameBold": false, "timeBold": true, "rowText": "@rowText", "nextText": "@rowNext", "currentBg": "@rowCurrentBg", "currentText": "@rowCurrentText"}]};
+const clone = o => JSON.parse(JSON.stringify(o));
+
+// ---------- İkon kütüphanesi (24x24) ----------
+function starPts(cx, cy, R, r, n = 5) {
+  const p = [];
+  for (let i = 0; i < n * 2; i++) {
+    const a = Math.PI / n * i - Math.PI / 2, rad = i % 2 ? r : R;
+    p.push((cx + rad * Math.cos(a)).toFixed(2) + "," + (cy + rad * Math.sin(a)).toFixed(2));
+  }
+  return p.join(" ");
+}
+const S = 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+const beads = Array.from({length: 14}, (_, i) => { const a = i / 14 * 2 * Math.PI; return `<circle cx="${(12 + 6 * Math.sin(a)).toFixed(2)}" cy="${(9 - 6 * Math.cos(a)).toFixed(2)}" r="1.1"/>`; }).join("");
+const ICONS = {
+  hilal: { name: "Hilal ve yıldız", svg: `<mask id="hm"><rect width="24" height="24" fill="#fff"/><circle cx="15.5" cy="9.5" r="7.2" fill="#000"/></mask><circle cx="11" cy="12.5" r="9" fill="currentColor" mask="url(#hm)"/><polygon fill="currentColor" points="${starPts(18, 11, 3, 1.25)}"/>` },
+  rubulhizb: { name: "Sekiz köşeli yıldız", svg: `<g ${S}><rect x="6" y="6" width="12" height="12"/><rect x="6" y="6" width="12" height="12" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="2.5"/></g>` },
+  cami: { name: "Cami", svg: `<g ${S}><path d="M12 2.5v2M12 4.5c-2.6 1.2-4.5 2.9-4.5 5.5h9c0-2.6-1.9-4.3-4.5-5.5zM6.5 10h11v11h-11zM10.2 21v-3.3a1.8 1.8 0 0 1 3.6 0V21M3 21V9l.8-2.2.8 2.2v12M19.4 21V9l.8-2.2.8 2.2v12M2 21h20"/></g>` },
+  kubbe: { name: "Kubbe", svg: `<g ${S}><path d="M12 2v2.5M12 4.5c-4 1-7 4.5-7 9v.5h14v-.5c0-4.5-3-8-7-9zM4 14h16v2H4zM5 16v5h14v-5M9.5 21v-3h5v3"/></g>` },
+  minare: { name: "Minare", svg: `<g ${S}><path d="M12 1.5 10.5 5h3zM10.5 5h3v3h-3zM9 8h6v1.5H9zM10 9.5h4v11h-4zM8 20.5h8V22H8z"/></g>` },
+  kabe: { name: "Kâbe", svg: `<g ${S}><path d="M12 3 4 6.5v11L12 21l8-3.5v-11zM4 6.5 12 10l8-3.5M12 10v11M4 9.5l8 3.5 8-3.5"/></g>` },
+  fener: { name: "Fener", svg: `<g ${S}><path d="M12 2v2M9.5 4h5l1.5 3h-8zM8 7c-1.3 3.5-1.3 7.5 0 11h8c1.3-3.5 1.3-7.5 0-11M9 18l1 3h4l1-3M12 10v5"/></g>` },
+  kitap: { name: "Kur'an", svg: `<g ${S}><path d="M3 5.5c3-1.2 6-1 9 .8 3-1.8 6-2 9-.8v13c-3-1.2-6-1-9 .8-3-1.8-6-2-9-.8zM12 6.3v13"/></g>` },
+  tesbih: { name: "Tesbih", svg: `<g fill="currentColor">${beads}</g><g ${S}><path d="M12 15v4M10.5 21.5 12 19l1.5 2.5"/></g>` },
+  gunes: { name: "Güneş", svg: `<g ${S}><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g>` },
+  dogus: { name: "Gün doğumu", svg: `<g ${S}><path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 5v3M4.2 10.2l1.6 1.2M19.8 10.2l-1.6 1.2M8 21h8"/></g>` },
+  ay: { name: "Gece", svg: `<g ${S}><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></g>` },
+  yildiz: { name: "Yıldız", svg: `<polygon fill="currentColor" points="${starPts(12, 12.5, 9.5, 4)}"/>` },
+  saat: { name: "Saat", svg: `<g ${S}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>` },
+  zil: { name: "Hatırlatma", svg: `<g ${S}><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></g>` },
+  kalp: { name: "Kalp", svg: `<g ${S}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></g>` },
+  kemer: { name: "Kemer", svg: `<g ${S}><path d="M4 22V11a8 8 0 0 1 16 0v11M8 22v-9a4 4 0 0 1 8 0v9M2 22h20"/></g>` },
+  daire: { name: "Süs dairesi", svg: `<g ${S}><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></g>` },
+};
+
+// ---------- Öğe türleri ----------
+const TYPES = {
+  clock:     { name: "Saat",           sample: () => now().hm, def: { w: 500, h: 140, size: 110, color: "@text", bold: true, font: "sans", align: "center", secondsSize: 36, secondsColor: "@muted" } },
+  city:      { name: "Şehir",          sample: e => e.text || "Bochum", def: { w: 400, h: 40, size: 28, color: "@accent", font: "sans", align: "center", text: "" } },
+  date:      { name: "Tarih",          sample: () => "1 Aralık 2026, Salı", def: { w: 500, h: 40, size: 28, color: "@text", font: "sans", align: "center" } },
+  hijri:     { name: "Hicri tarih",    sample: () => "21 Cemaziyelahir 1448", def: { w: 500, h: 36, size: 26, color: "@accent", font: "sans", align: "center" } },
+  nextLabel: { name: "Kalan süre yazısı", sample: () => "İkindi vaktine kalan", def: { w: 450, h: 36, size: 26, color: "@muted", font: "sans", align: "center" } },
+  countdown: { name: "Geri sayım",     sample: () => "00:24:38", def: { w: 400, h: 90, size: 72, color: "@accent", font: "mono", bold: true, align: "center" } },
+  status:    { name: "Durum yazısı",   sample: () => "İnternet yok, kayıtlı vakitler gösteriliyor", def: { w: 500, h: 28, size: 18, color: "@muted", font: "sans", align: "center" } },
+  text:      { name: "Serbest yazı / ayet", sample: e => e.text, def: { w: 600, h: 90, size: 36, color: "@text", font: "serif", align: "center", text: "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ" } },
+  line:      { name: "Çizgi",          def: { w: 220, h: 2, color: "@accent" } },
+  prayers:   { name: "Vakit listesi",  def: { w: 560, h: 600, orientation: "vertical", nameSize: 40, timeSize: 46, padding: 28, gap: 8, radius: 14, font: "sans", nameBold: false, timeBold: true, rowText: "@rowText", nextText: "@rowNext", currentBg: "@rowCurrentBg", currentText: "@rowCurrentText" } },
+  icon:      { name: "İkon",           def: { w: 120, h: 120, color: "@accent" } },
+};
+const PALETTE_NAMES = { bg: "Zemin", accent: "Vurgu", text: "Ana yazı", muted: "Soluk yazı", rowText: "Vakit yazısı", rowNext: "Sıradaki vakit", rowCurrentBg: "Aktif vakit kutusu", rowCurrentText: "Aktif vakit yazısı" };
+const PRESETS = {
+  "Yeşil · Altın": ["#0B1712","#D4AF37","#F2F2F2","#9AA8A0","#F2F2F2","#D4AF37","#D4AF37","#0B1712"],
+  "Lacivert · Gümüş": ["#0B1A33","#C9D3E0","#FFFFFF","#8A9BB5","#E8EEF6","#7FB3FF","#C9D3E0","#0B1A33"],
+  "Bordo · Krem": ["#2A0C12","#E8C99B","#FFF6E8","#B89A8A","#FFF6E8","#E8C99B","#E8C99B","#2A0C12"],
+  "Turkuaz (İznik)": ["#06302F","#3FD1C7","#F4FFFE","#8BB8B4","#F4FFFE","#3FD1C7","#1E7FB8","#FFFFFF"],
+  "Açık · Kahve": ["#F5EFE3","#8B5A2B","#2B1D12","#8C7B6A","#2B1D12","#8B5A2B","#8B5A2B","#FFFFFF"],
+  "Gece (siyah)": ["#000000","#E0B040","#DDDDDD","#777777","#BBBBBB","#E0B040","#333333","#E0B040"],
+};
+const FONTS = { sans: "Düz", serif: "Tırnaklı", mono: "Sabit genişlik", condensed: "Dar", light: "İnce" };
+const FONT_CSS = { sans: "Roboto, Arial, sans-serif", serif: "'Noto Serif', Georgia, serif", mono: "'Roboto Mono', monospace", condensed: "'Roboto Condensed', 'Arial Narrow', sans-serif", light: "Roboto, Arial, sans-serif" };
+
+// ---------- Durum ----------
+let T = loadLocal() || clone(DEFAULT);
+let sel = -1, scale = 1;
+const hist = [];
+const screen = document.getElementById("screen");
+
+function loadLocal() { try { return JSON.parse(localStorage.getItem("byctech-tema")); } catch (e) { return null; } }
+let saveTimer;
+function saveLocal() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem("byctech-tema", JSON.stringify(T)); } catch (e) { toast("Tarayıcı hafızası doldu, tema.json indirerek kaydet"); } }, 300); }
+function pushHist() { hist.push(JSON.stringify(T)); if (hist.length > 60) hist.shift(); }
+function undo() { if (!hist.length) return; T = JSON.parse(hist.pop()); if (sel >= T.elements.length) sel = -1; changed(true); }
+function changed(props) { renderStage(); if (props) { renderProps(); renderSide(); } saveLocal(); }
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 2500); }
+
+function colorOf(v) { if (!v) return "#ffffff"; return v[0] === "@" ? (T.palette[v.slice(1)] || "#ffffff") : v; }
+function now() { const d = new Date(); return { hm: d.toTimeString().slice(0, 5), s: String(d.getSeconds()).padStart(2, "0") }; }
+function snap(v) { return document.getElementById("snap").checked ? Math.round(v / 8) * 8 : Math.round(v); }
+
+// ---------- SVG ----------
+function iconSvg(e, w, h) {
+  const color = colorOf(e.color);
+  let svg;
+  if (e.icon && ICONS[e.icon]) svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${w}" height="${h}">${ICONS[e.icon].svg}</svg>`;
+  else if (e.svg) {
+    const doc = new DOMParser().parseFromString(e.svg, "image/svg+xml").documentElement;
+    if (!doc.getAttribute("viewBox") && doc.getAttribute("width")) doc.setAttribute("viewBox", `0 0 ${parseFloat(doc.getAttribute("width"))} ${parseFloat(doc.getAttribute("height"))}`);
+    doc.setAttribute("width", w); doc.setAttribute("height", h);
+    svg = new XMLSerializer().serializeToString(doc);
+  } else return "";
+  return svg.replace(/currentColor/g, color);
+}
+
+// ---------- Çizim ----------
+function motifCss(kind, color) {
+  const u = s => 'url("data:image/svg+xml;utf8,' + encodeURIComponent(s) + '")';
+  const c = color;
+  switch (kind) {
+    case "stars": return u(`<svg xmlns='http://www.w3.org/2000/svg' width='80' height='80'><g fill='none' stroke='${c}' stroke-width='2'><rect x='22' y='22' width='36' height='36'/><rect x='22' y='22' width='36' height='36' transform='rotate(45 40 40)'/></g></svg>`);
+    case "dots": return u(`<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30'><circle cx='15' cy='15' r='2.5' fill='${c}'/></svg>`);
+    case "grid": return u(`<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><path d='M0 20 L20 0 L40 20 L20 40 Z' fill='none' stroke='${c}' stroke-width='1.5'/></svg>`);
+    case "arch": return u(`<svg xmlns='http://www.w3.org/2000/svg' width='60' height='70'><path d='M5 70 V35 Q5 8 30 4 Q55 8 55 35 V70' fill='none' stroke='${c}' stroke-width='2'/></svg>`);
+  }
+  return "none";
+}
+
+function elInner(e) {
+  const t = TYPES[e.type];
+  if (e.type === "line") return "";
+  if (e.type === "icon") return e.src ? `<img src="${e.src}">` : iconSvg(e, "100%", "100%");
+  if (e.type === "prayers") {
+    const hor = e.orientation === "horizontal";
+    const names = ["İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı"], times = ["06:13", "08:07", "12:25", "14:12", "16:33", "18:21"];
+    const ff = FONT_CSS[e.font] || FONT_CSS.sans;
+    return `<div class="plist" style="flex-direction:${hor ? "row" : "column"};font-family:${ff}">` + names.map((n, i) => {
+      const cur = i === 2, nxt = i === 3;
+      const col = cur ? colorOf(e.currentText) : nxt ? colorOf(e.nextText) : colorOf(e.rowText);
+      const st = `color:${col};${cur ? `background:${colorOf(e.currentBg)};` : ""}border-radius:${e.radius}px;margin:${hor ? `0 ${e.gap / 2}px` : `${e.gap / 2}px 0`};padding:${hor ? `${e.padding / 2}px` : `0 ${e.padding}px`};flex-direction:${hor ? "column" : "row"};justify-content:${hor ? "center" : "space-between"}`;
+      return `<div class="cell" style="${st}"><span style="font-size:${e.nameSize}px;font-weight:${e.nameBold ? 700 : 400}">${n}</span><span style="font-size:${e.timeSize}px;font-weight:${e.timeBold ? 700 : 400}">${times[i]}</span></div>`;
+    }).join("") + "</div>";
+  }
+  let txt = t.sample(e) || "";
+  txt = txt.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  if (e.type === "clock" && e.secondsSize > 0) txt = `<span class="hm">${now().hm}</span> <span class="ss" style="font-size:${e.secondsSize}px;color:${colorOf(e.secondsColor)};font-weight:400">${now().s}</span>`;
+  const ta = { left: "left", right: "right" }[e.align] || "center";
+  return `<div class="txt" style="text-align:${ta}">${txt}</div>`;
+}
+
+function elStyle(e) {
+  let s = `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px;opacity:${e.opacity ?? 1};`;
+  if (e.type === "line") s += `background:${colorOf(e.color)};`;
+  else if (e.type !== "prayers" && e.type !== "icon") {
+    s += `color:${colorOf(e.color)};font-size:${e.size}px;font-family:${FONT_CSS[e.font] || FONT_CSS.sans};font-weight:${e.bold ? 700 : e.font === "light" ? 300 : 400};`;
+  }
+  if (e.visible === false) s += "display:none;";
+  return s;
+}
+
+function renderStage() {
+  const b = T.background;
+  let html = `<div class="layer" style="background:${colorOf(b.color || "@bg")}"></div>`;
+  if (b.image) html += `<div class="layer" style="background:url(${b.image}) center/cover"></div>`;
+  if (b.dim > 0) html += `<div class="layer" style="background:rgba(0,0,0,${b.dim})"></div>`;
+  if (b.motif && b.motif !== "none") html += `<div class="layer" style="background-image:${motifCss(b.motif, colorOf(b.motifColor))};opacity:${b.motifOpacity}"></div>`;
+  T.elements.forEach((e, i) => {
+    html += `<div class="el ${i === sel ? "sel" : ""} ${e.type === "text" ? "multi" : ""}" data-i="${i}" style="${elStyle(e)}">${elInner(e)}<div class="handle"></div></div>`;
+  });
+  screen.innerHTML = html;
+}
+
+// ---------- Sürükle / büyüt ----------
+screen.addEventListener("pointerdown", ev => {
+  const div = ev.target.closest(".el");
+  if (!div) { selectEl(-1); return; }
+  const i = +div.dataset.i, e = T.elements[i];
+  selectEl(i);
+  const resize = ev.target.classList.contains("handle");
+  const sx = ev.clientX, sy = ev.clientY, o = { x: e.x, y: e.y, w: e.w, h: e.h };
+  pushHist();
+  let moved = false;
+  const move = m => {
+    moved = true;
+    const dx = (m.clientX - sx) / scale, dy = (m.clientY - sy) / scale;
+    if (resize) { e.w = Math.max(4, snap(o.w + dx)); e.h = Math.max(2, snap(o.h + dy)); }
+    else { e.x = snap(o.x + dx); e.y = snap(o.y + dy); }
+    div.setAttribute("style", elStyle(e));
+    updateXYWH();
+  };
+  const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); if (!moved) hist.pop(); saveLocal(); };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  ev.preventDefault();
+});
+
+function selectEl(i) {
+  sel = i;
+  screen.querySelectorAll(".el").forEach(d => d.classList.toggle("sel", +d.dataset.i === i));
+  renderProps();
+}
+
+document.addEventListener("keydown", ev => {
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  if ((ev.ctrlKey || ev.metaKey) && ev.key === "z") { undo(); ev.preventDefault(); return; }
+  if (sel < 0) return;
+  const e = T.elements[sel], st = ev.shiftKey ? 10 : 1;
+  const mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[ev.key];
+  if (mv) { pushHist(); e.x += mv[0]; e.y += mv[1]; changed(); updateXYWH(); ev.preventDefault(); }
+  if (ev.key === "Delete" || ev.key === "Backspace") { delEl(); ev.preventDefault(); }
+});
+
+// ---------- Öğe işlemleri ----------
+function addEl(type, extra = {}) {
+  pushHist();
+  const d = clone(TYPES[type].def);
+  const e = Object.assign({ type, x: Math.round((1280 - d.w) / 2), y: Math.round((800 - d.h) / 2) }, d, extra);
+  T.elements.push(e);
+  sel = T.elements.length - 1;
+  changed(true);
+}
+function delEl() { if (sel < 0) return; pushHist(); T.elements.splice(sel, 1); sel = -1; changed(true); }
+function dupEl() { if (sel < 0) return; pushHist(); const e = clone(T.elements[sel]); e.x += 24; e.y += 24; T.elements.push(e); sel = T.elements.length - 1; changed(true); }
+function order(dir) {
+  if (sel < 0) return; pushHist();
+  const [e] = T.elements.splice(sel, 1);
+  sel = dir > 0 ? T.elements.length : 0;
+  T.elements.splice(sel, 0, e);
+  changed(true);
+}
+function center(axis) { if (sel < 0) return; pushHist(); const e = T.elements[sel]; if (axis === "x") e.x = Math.round((1280 - e.w) / 2); else e.y = Math.round((800 - e.h) / 2); changed(true); }
+
+// ---------- Özellik paneli ----------
+const COLOR_KEYS = Object.keys(PALETTE_NAMES);
+function colorInput(obj, key, label) {
+  const v = obj[key] || "";
+  const isRef = v[0] === "@";
+  const opts = COLOR_KEYS.map(k => `<option value="@${k}" ${v === "@" + k ? "selected" : ""}>Tema: ${PALETTE_NAMES[k]}</option>`).join("") + `<option value="custom" ${!isRef ? "selected" : ""}>Özel renk</option>`;
+  const id = "c" + Math.random().toString(36).slice(2);
+  setTimeout(() => {
+    const s = document.getElementById(id + "s"), c = document.getElementById(id + "c");
+    if (!s || !c) return;
+    s.onchange = () => { pushHist(); obj[key] = s.value === "custom" ? c.value : s.value; c.value = colorOf(obj[key]); changed(); };
+    c.oninput = () => { obj[key] = c.value; s.value = "custom"; changed(); };
+    c.onchange = () => pushHist();
+  });
+  return `<label>${label}<span class="row2"><select id="${id}s" style="width:150px">${opts}</select><input type="color" id="${id}c" value="${colorOf(v)}"></span></label>`;
+}
+function numInput(obj, key, label, min = 0, max = 400) {
+  const id = "n" + Math.random().toString(36).slice(2);
+  setTimeout(() => {
+    const el = document.getElementById(id); if (!el) return;
+    el.onchange = () => { pushHist(); obj[key] = +el.value; changed(); };
+  });
+  return `<label>${label}<input type="number" id="${id}" min="${min}" max="${max}" value="${obj[key] ?? 0}"></label>`;
+}
+function selInput(obj, key, label, options) {
+  const id = "s" + Math.random().toString(36).slice(2);
+  setTimeout(() => { const el = document.getElementById(id); if (!el) return; el.onchange = () => { pushHist(); obj[key] = el.value; changed(); }; });
+  return `<label>${label}<select id="${id}">${Object.entries(options).map(([k, v]) => `<option value="${k}" ${obj[key] === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>`;
+}
+function chkInput(obj, key, label) {
+  const id = "k" + Math.random().toString(36).slice(2);
+  setTimeout(() => { const el = document.getElementById(id); if (!el) return; el.onchange = () => { pushHist(); obj[key] = el.checked; changed(); }; });
+  return `<label>${label}<input type="checkbox" id="${id}" ${obj[key] ? "checked" : ""}></label>`;
+}
+function textInput(obj, key, label, area) {
+  const id = "t" + Math.random().toString(36).slice(2);
+  setTimeout(() => { const el = document.getElementById(id); if (!el) return; el.onfocus = () => pushHist(); el.oninput = () => { obj[key] = el.value; changed(); }; });
+  const val = (obj[key] || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  return area ? `<div class="hint">${label}</div><textarea id="${id}" dir="auto">${val}</textarea>` : `<label>${label}<input type="text" id="${id}" value="${val}" placeholder="Bochum"></label>`;
+}
+function rangeInput(obj, key, label) {
+  const id = "r" + Math.random().toString(36).slice(2);
+  setTimeout(() => { const el = document.getElementById(id); if (!el) return; el.onpointerdown = () => pushHist(); el.oninput = () => { obj[key] = el.value / 100; changed(); }; });
+  return `<label>${label}<input type="range" id="${id}" min="5" max="100" value="${Math.round((obj[key] ?? 1) * 100)}"></label>`;
+}
+
+function updateXYWH() {
+  if (sel < 0) return;
+  const e = T.elements[sel];
+  ["x", "y", "w", "h"].forEach(k => { const el = document.getElementById("pos_" + k); if (el) el.value = e[k]; });
+}
+
+function renderProps() {
+  const p = document.getElementById("props");
+  if (sel < 0) { p.innerHTML = '<div class="hint">Ekranda bir öğeye tıkla.</div>'; return; }
+  const e = T.elements[sel], t = e.type;
+  let h = `<div style="font-weight:bold;margin:4px 0">${TYPES[t].name}${t === "icon" && e.icon ? " · " + ICONS[e.icon].name : ""}</div>`;
+  h += `<div class="row2">` + ["x", "y", "w", "h"].map(k => `<span style="font-size:12px">${{ x: "X", y: "Y", w: "Gen.", h: "Yük." }[k]} <input type="number" id="pos_${k}" value="${e[k]}" style="width:58px"></span>`).join("") + `</div>`;
+  setTimeout(() => ["x", "y", "w", "h"].forEach(k => { const pe = document.getElementById("pos_" + k); if (pe) pe.onchange = ev => { pushHist(); e[k] = +ev.target.value; changed(); }; }));
+  h += `<div><button onclick="center('x')">↔ Yatay ortala</button><button onclick="center('y')">↕ Dikey ortala</button></div>`;
+  if (["clock", "city", "date", "hijri", "nextLabel", "countdown", "status", "text"].includes(t)) {
+    if (t === "text") h += textInput(e, "text", "Yazı (Arapça da olur, Enter ile alt satır)", true);
+    if (t === "city") h += textInput(e, "text", "Şehir adı (boşsa Bochum)");
+    h += numInput(e, "size", "Yazı boyutu", 6, 300);
+    h += colorInput(e, "color", "Renk");
+    h += selInput(e, "font", "Yazı tipi", FONTS);
+    h += chkInput(e, "bold", "Kalın");
+    h += selInput(e, "align", "Hizalama", { left: "Sola", center: "Ortaya", right: "Sağa" });
+    if (t === "clock") { h += numInput(e, "secondsSize", "Saniye boyutu (0 = gizle)", 0, 200); h += colorInput(e, "secondsColor", "Saniye rengi"); }
+  }
+  if (t === "line" || (t === "icon" && !e.src)) h += colorInput(e, "color", "Renk");
+  if (t === "prayers") {
+    h += selInput(e, "orientation", "Dizilim", { vertical: "Alt alta", horizontal: "Yan yana" });
+    h += numInput(e, "nameSize", "Vakit adı boyutu", 6, 200);
+    h += numInput(e, "timeSize", "Saat boyutu", 6, 200);
+    h += numInput(e, "padding", "İç boşluk", 0, 200);
+    h += numInput(e, "gap", "Satır arası", 0, 100);
+    h += numInput(e, "radius", "Köşe yuvarlaklığı", 0, 200);
+    h += selInput(e, "font", "Yazı tipi", FONTS);
+    h += chkInput(e, "nameBold", "Vakit adı kalın");
+    h += chkInput(e, "timeBold", "Saat kalın");
+    h += colorInput(e, "rowText", "Yazı");
+    h += colorInput(e, "nextText", "Sıradaki vakit");
+    h += colorInput(e, "currentBg", "Aktif vakit kutusu");
+    h += colorInput(e, "currentText", "Aktif vakit yazısı");
+  }
+  h += rangeInput(e, "opacity", "Saydamlık");
+  h += `<div><button onclick="order(1)">⬆ Öne getir</button><button onclick="order(-1)">⬇ Arkaya gönder</button><button onclick="dupEl()">⧉ Kopyala</button><button class="danger" onclick="delEl()">🗑 Sil</button></div>`;
+  p.innerHTML = h;
+  document.getElementById("selBox").open = true;
+}
+
+// ---------- Sol panel (tema, arka plan) ----------
+function renderSide() {
+  document.getElementById("palette").innerHTML = COLOR_KEYS.map(k => `<label>${PALETTE_NAMES[k]}<input type="color" data-k="${k}" value="${T.palette[k]}"></label>`).join("");
+  document.querySelectorAll("#palette input").forEach(inp => { inp.onfocus = () => pushHist(); inp.oninput = () => { T.palette[inp.dataset.k] = inp.value; changed(); }; });
+  const b = T.background;
+  const dim = document.getElementById("bgDim"); dim.value = Math.round((b.dim || 0) * 100); document.getElementById("bgDimV").textContent = dim.value + "%";
+  dim.onpointerdown = () => pushHist(); dim.oninput = () => { b.dim = dim.value / 100; document.getElementById("bgDimV").textContent = dim.value + "%"; changed(); };
+  const m = document.getElementById("bgMotif"); m.value = b.motif || "none"; m.onchange = () => { pushHist(); b.motif = m.value; changed(); };
+  const mo = document.getElementById("bgMotifOp"); mo.value = Math.round((b.motifOpacity || 0) * 100); document.getElementById("bgMotifOpV").textContent = mo.value + "%";
+  mo.onpointerdown = () => pushHist(); mo.oninput = () => { b.motifOpacity = mo.value / 100; document.getElementById("bgMotifOpV").textContent = mo.value + "%"; changed(); };
+  document.getElementById("bgMotifColor").innerHTML = colorInput(b, "motifColor", "").replace(/^<label>|<\/label>$/g, "");
+}
+
+function buildStatic() {
+  document.getElementById("addBtns").innerHTML = Object.entries(TYPES).filter(([k]) => k !== "icon").map(([k, t]) => `<button onclick="addEl('${k}')">+ ${t.name}</button>`).join("");
+  document.getElementById("iconLib").innerHTML = Object.entries(ICONS).map(([k, ic]) => `<button title="${ic.name}" onclick="addEl('icon',{icon:'${k}'})"><svg viewBox="0 0 24 24">${ic.svg.replace('id="hm"', 'id="hm_lib"').replace("url(#hm)", "url(#hm_lib)")}</svg></button>`).join("");
+  document.getElementById("presets").innerHTML = Object.keys(PRESETS).map(n => `<button onclick="applyPreset('${n}')">${n}</button>`).join("");
+}
+function applyPreset(n) { pushHist(); COLOR_KEYS.forEach((k, i) => T.palette[k] = PRESETS[n][i]); changed(true); }
+
+// ---------- Yükleme ----------
+function readFile(f, asText) { return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); asText ? fr.readAsText(f) : fr.readAsDataURL(f); }); }
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+
+async function uploadBg(input) {
+  const f = input.files[0]; input.value = ""; if (!f) return;
+  const img = await loadImg(await readFile(f));
+  const c = document.createElement("canvas"); c.width = 1280; c.height = 800;
+  const s = Math.max(1280 / img.width, 800 / img.height), w = img.width * s, h = img.height * s;
+  c.getContext("2d").drawImage(img, (1280 - w) / 2, (800 - h) / 2, w, h);
+  pushHist(); T.background.image = c.toDataURL("image/jpeg", 0.85);
+  if (!T.background.dim) T.background.dim = 0.3;
+  changed(true); toast("Arka plan eklendi");
+}
+async function uploadIcon(input) {
+  const f = input.files[0]; input.value = ""; if (!f) return;
+  if (f.name.toLowerCase().endsWith(".svg")) addEl("icon", { svg: await readFile(f, true) });
+  else {
+    const img = await loadImg(await readFile(f));
+    const k = Math.min(1, 512 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const h = 160, w = Math.round(h * img.width / img.height);
+    addEl("icon", { src: c.toDataURL("image/png"), w, h });
+  }
+}
+
+// ---------- Kaydet / aç ----------
+async function iconPng(e) {
+  const f = Math.min(2, 512 / Math.max(e.w, e.h));
+  const W = Math.max(1, Math.round(e.w * f)), H = Math.max(1, Math.round(e.h * f));
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const ctx = c.getContext("2d");
+  if (e.src) {
+    const img = await loadImg(e.src);
+    const k = Math.min(W / img.width, H / img.height);
+    ctx.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k);
+  } else {
+    const svg = iconSvg(e, W, H);
+    const img = await loadImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg));
+    ctx.drawImage(img, 0, 0, W, H);
+  }
+  return c.toDataURL("image/png");
+}
+async function buildExport() {
+  const out = clone(T);
+  for (const e of out.elements) if (e.type === "icon") { e.png = await iconPng(e); delete e.src; }
+  return out;
+}
+async function exportTheme() {
+  try {
+    const out = await buildExport();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: "application/json" }));
+    a.download = "tema.json"; a.click();
+    toast("tema.json indirildi");
+  } catch (err) { alert("Kaydedilemedi: " + err); }
+}
+async function importTheme(input) {
+  const f = input.files[0]; input.value = ""; if (!f) return;
+  try {
+    const t = JSON.parse(await readFile(f, true));
+    for (const e of t.elements || []) if (e.type === "icon") { if (!e.icon && !e.svg && e.png) e.src = e.png; delete e.png; }
+    pushHist(); T = Object.assign(clone(DEFAULT), t); sel = -1; changed(true); toast("Tema açıldı");
+  } catch (err) { alert("Dosya okunamadı: " + err); }
+}
+
+// ---------- Ölçek ----------
+function fit() {
+  const st = document.getElementById("stage"), wrap = document.getElementById("frameWrap");
+  scale = Math.min((st.clientWidth - 40) / 1280, (st.clientHeight - 40) / 800, 1);
+  screen.style.transform = `scale(${scale})`;
+  wrap.style.width = 1280 * scale + "px"; wrap.style.height = 800 * scale + "px";
+}
+setInterval(() => { const n = now(); screen.querySelectorAll(".hm").forEach(x => x.textContent = n.hm); screen.querySelectorAll(".ss").forEach(x => x.textContent = n.s);
+  T.elements.forEach((e, i) => { if (e.type === "clock" && !(e.secondsSize > 0)) { const d = screen.querySelector(`.el[data-i="${i}"] .txt`); if (d) d.textContent = n.hm; } }); }, 1000);
+window.onresize = fit;
+buildStatic(); renderSide(); renderStage(); renderProps(); fit();
+</script>
+</body>
+</html>

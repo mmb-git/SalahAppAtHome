@@ -2,26 +2,24 @@
 
 Duvardaki tablette (Vale V10L, Android 13) kiosk olarak çalışacak namaz ekranı.
 
-## v0.1
-- Saat, miladi ve hicri tarih
-- Günün vakitleri (İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı), içinde bulunulan vakit vurgulu
-- Sıradaki vakte geri sayım
-- Vakitler Aladhan API'den (yöntem 13, Diyanet) aylık çekilir ve cihaza kaydedilir; internet giderse kayıtlı vakitler kullanılır
-- Ekran açık kalır, tam ekran, yatay
+## Özellikler (v0.2)
+- Saat, miladi ve hicri tarih, sıradaki vakte geri sayım
+- Günün vakitleri; içinde bulunulan vakit vurgulu
+- Vakitler Aladhan API'den (yöntem 13, Diyanet) aylık çekilir, cihaza kaydedilir; internet giderse kayıtlı vakitler kullanılır
+- **Tasarım tamamen `tema.json` ile**: öğelerin yeri/boyutu, renkler, yazı tipleri, ikonlar, arka plan resmi, motif
 
-## Tasarım (değiştirmeye açık)
-- Renkler: `app/src/main/res/values/colors.xml`
-- Yazı boyutları, boşluklar: `app/src/main/res/values/dimens.xml`
-- Ekran yerleşimi: `app/src/main/res/layout/activity_main.xml`
-- Vakit satırı: `app/src/main/res/layout/item_prayer_row.xml`
-- Aktif vakit kutusu: `app/src/main/res/drawable/row_current_bg.xml`
+## Tasarım nasıl değiştirilir
+1. `tools/tasarim-editoru.html` dosyasını indirip tarayıcıda aç
+2. Öğeleri sürükle, ikon/resim ekle, renkleri seç
+3. **📦 tema.json indir**
+4. GitHub'da `app/src/main/assets/tema.json` dosyasının üstüne yükle → yeni APK otomatik derlenir
 
 ## Ayarlar
 `app/src/main/java/org/byctech/namaz/Config.kt`: şehir, koordinat, dakika düzeltmeleri.
 
 ## Derleme
 Her `main` push'unda GitHub Actions APK derler ve Releases'e koyar.
-İmza için repo secret'ları: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` (yoksa debug anahtarıyla imzalanır).
+İmza için repo secret'ları: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`.
 
 ## Plan
-- v0.2 ezan · v0.3 slayt · v0.4 hatırlatma/takvim · v0.5 kalemle not · kiosk modu, gece karartma
+v0.3 ezan · v0.4 slayt · v0.5 hatırlatma/takvim · v0.6 kalemle not · kiosk modu, gece karartma
