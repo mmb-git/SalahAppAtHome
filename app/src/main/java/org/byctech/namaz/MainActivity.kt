@@ -531,8 +531,7 @@ class MainActivity : Activity() {
                 }
                 val time = if (ev.allDay) "" else " " + ev.start.format(tf)
                 val soon = !ev.allDay && !ev.start.isAfter(now.plusMinutes(15)) && (if (ev.end > ev.start) ev.end else ev.start.plusMinutes(1)) > now
-                if (sb.isNotEmpty()) sb.append("
-")
+                if (sb.isNotEmpty()) sb.append("\n")
                 val st = sb.length
                 sb.append(dayLabel).append(time)
                 sb.setSpan(ForegroundColorSpan(accent), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
