@@ -1,6 +1,7 @@
 package org.byctech.namaz
 
 import android.app.Activity
+import android.Manifest
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
@@ -121,6 +122,11 @@ class MainActivity : Activity() {
             })
         }
 
+        AdhanScheduler.schedule(this)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED && !settings.hintShown) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+
         if (!settings.hintShown) {
             Toast.makeText(this, "Ayarlar için ekrana 2 saniye basılı tut", Toast.LENGTH_LONG).show()
             settings.hintShown = true
@@ -157,6 +163,11 @@ class MainActivity : Activity() {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // Ezan okunuyorsa dokununca durur
+                if (AdhanService.isPlaying) {
+                    startService(Intent(this, AdhanService::class.java).setAction(AdhanService.ACTION_STOP))
+                    return true
+                }
                 downX = ev.x
                 downY = ev.y
                 handler.removeCallbacks(openSettings)
@@ -360,6 +371,7 @@ class MainActivity : Activity() {
                 loading = false
                 if (merged.isNotEmpty()) days = merged
                 if (ok) lastSuccessDate = LocalDate.now(zone)
+                AdhanScheduler.schedule(this)
                 statusText = if (ok) "" else "İnternet yok, kayıtlı vakitler gösteriliyor"
                 render()
             }

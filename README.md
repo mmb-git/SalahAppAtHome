@@ -2,12 +2,13 @@
 
 Duvardaki tablette (Vale V10L, Android 13) kiosk olarak çalışacak namaz ekranı.
 
-## Özellikler (v0.3)
+## Özellikler (v0.4)
 - Saat, miladi ve hicri tarih, sıradaki vakte geri sayım
 - Günün vakitleri; içinde bulunulan vakit vurgulu
 - Vakitler Aladhan API'den (yöntem 13, Diyanet) aylık çekilir, cihaza kaydedilir; internet giderse kayıtlı vakitler kullanılır
 - **Uygulama içi ayarlar:** ana ekrana 2 saniye basılı tut → tasarım editörü, şehir arama, hesaplama yöntemi, dakika düzeltmeleri
 - **Telefon desteği:** tablette yatay, telefonda dikey yerleşim (ikisi de tema.json içinde)
+- **Ezan:** Ayarlar → 🔔 Ezan ekranında her vakit için AÇIK/KAPALI; "🎵 Sesi değiştir" ile kendi ezan sesini seç. Ekrana ya da bildirimdeki Durdur'a dokununca durur. Ses: `app/src/main/res/raw/ezan.ogg` (Wikimedia Commons, "Beautiful adhan", CC0)
 - Uygulama logosu (hilal, yıldız, kubbe)
 - **Tasarım tamamen `tema.json` ile**: öğelerin yeri/boyutu, renkler, yazı tipleri, ikonlar, arka plan resmi, motif
 
@@ -25,4 +26,4 @@ Her `main` push'unda GitHub Actions APK derler ve Releases'e koyar.
 İmza için repo secret'ları: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`.
 
 ## Plan
-v0.4 ezan · v0.5 slayt · v0.6 hatırlatma/takvim · v0.7 kalemle not · kiosk modu, gece karartma
+v0.5 slayt · v0.6 hatırlatma/takvim · v0.7 kalemle not · kiosk modu, gece karartma

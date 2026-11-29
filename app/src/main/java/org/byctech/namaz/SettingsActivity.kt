@@ -109,6 +109,11 @@ class SettingsActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun openAdhan() {
+            runOnUiThread { startActivity(Intent(this@SettingsActivity, AdhanActivity::class.java)) }
+        }
+
+        @JavascriptInterface
         fun close() {
             runOnUiThread { finish() }
         }

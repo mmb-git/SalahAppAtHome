@@ -24,6 +24,26 @@ class AppSettings(context: Context) {
     /** Ayar ya da tasarım her kaydedildiğinde artar. Ana ekran buna bakıp kendini yeniler. */
     val version: Int get() = p.getInt("version", 0)
 
+    /** Ezan açık mı: İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı (Güneş hep kapalı) */
+    val adhan: BooleanArray
+        get() {
+            val v = p.getString("adhan", null)?.split(",")?.map { it.trim() == "1" }
+            val arr = if (v != null && v.size == 6) v.toBooleanArray() else booleanArrayOf(true, false, true, true, true, true)
+            arr[1] = false
+            return arr
+        }
+
+    fun saveAdhan(values: BooleanArray) {
+        p.edit().putString("adhan", values.mapIndexed { i, b -> if (b && i != 1) "1" else "0" }.joinToString(",")).commit()
+    }
+
+    /** Seçilen ezan sesinin adı (boşsa varsayılan ses) */
+    var adhanName: String
+        get() = p.getString("adhan_name", "") ?: ""
+        set(v) {
+            p.edit().putString("adhan_name", v).apply()
+        }
+
     var hintShown: Boolean
         get() = p.getBoolean("hint_shown", false)
         set(v) {
