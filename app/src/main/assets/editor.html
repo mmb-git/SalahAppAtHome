@@ -62,9 +62,10 @@
 </head>
 <body>
 <div id="panel">
-  <div class="app-only appbar"><button class="main" onclick="appSave()">💾 Kaydet</button><button onclick="Android.openAdhan()">🔔 Ezan</button><button onclick="if(confirm('Değişiklikler kaydedilmeden çıkılsın mı?'))Android.close()">✖ Vazgeç</button></div>
+  <div class="app-only appbar"><button class="main" onclick="appSave()">💾 Kaydet</button><button onclick="Android.openAdhan()">🔔 Ezan</button><button onclick="Android.openCalendar()">📅 Takvim</button><button onclick="Android.openNote()">✏️ Not</button><button onclick="if(confirm('Değişiklikler kaydedilmeden çıkılsın mı?'))Android.close()">✖ Vazgeç</button></div>
   <h1>🎨 Byctech · Namaz Ekranı</h1>
-  <div class="modes"><button id="m_landscape" onclick="setMode('landscape')">🖥 Tablet (yatay)</button><button id="m_portrait" onclick="setMode('portrait')">📱 Telefon (dikey)</button></div>
+  <div class="modes"><button id="p_namaz" onclick="setPage('namaz')">🕌 Namaz sayfası</button><button id="p_ayah" onclick="setPage('ayah')">📖 Ayet sayfası</button></div>
+  <div class="modes"><button id="m_landscape" onclick="setDev('landscape')">🖥 Tablet (yatay)</button><button id="m_portrait" onclick="setDev('portrait')">📱 Telefon (dikey)</button></div>
   <div class="hint">Öğeleri fareyle sürükle, sağ alt köşedeki mavi kareden büyüt. Ok tuşları: 1 px (Shift: 10 px). Delete: sil. Ctrl+Z: geri al.</div>
 
   <details class="app-only" id="appBox"><summary>Konum ve vakitler</summary>
@@ -79,6 +80,57 @@
       </select></label>
     <div class="hint">Dakika düzeltmesi (+ geç, − erken):</div>
     <div class="offs" id="offs"></div>
+  </details>
+
+<details class="app-only"><summary>Takvim (Google)</summary>
+    <div class="hint">Google Takvim'i bilgisayarda aç → sol altta takviminin yanındaki ⋮ → <b>Ayarlar ve paylaşım</b> → en altta <b>"iCal biçiminde gizli adres"</b>i kopyala, buraya yapıştır. Takvim yarım saatte bir kendiliğinden güncellenir.</div>
+    <input type="text" id="calUrl" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" style="width:100%;margin:6px 0">
+    <div class="row2"><button onclick="testCal()">🔍 Dene</button><span id="calRes" class="hint"></span></div>
+    <div class="hint">Namaz ekranına takvimi koymak için yukarıda <b>Ekle → Aylık takvim / Yaklaşan etkinlikler</b>.</div>
+  </details>
+
+  <details class="app-only"><summary>Gece karartma</summary>
+    <label>Gece ekranı karart<input type="checkbox" id="n_en"></label>
+    <label>Yatsıdan kaç dk sonra başlasın<input type="number" id="n_after" min="0" max="300"></label>
+    <label>İmsaktan kaç dk önce bitsin<input type="number" id="n_before" min="0" max="300"></label>
+    <label>Gece parlaklığı (%)<input type="number" id="n_level" min="1" max="100"></label>
+    <div class="hint">Karanlıkta ekrana dokununca 1 dakika aydınlanır. Ezan okunurken karartma olmaz.</div>
+  </details>
+
+  <details class="app-only"><summary>Kiosk (duvar modu)</summary>
+    <div class="hint"><b>1.</b> Tablet açılınca uygulama kendiliğinden gelsin: aşağıdaki düğmeye bas, listeden <b>Namaz Ekranı</b>'nı seç.</div>
+    <button onclick="Android.openHomeSettings()">🏠 Ana ekran uygulaması yap</button>
+    <div class="hint" style="margin-top:8px"><b>2.</b> Kimse uygulamadan çıkamasın (isteğe bağlı):</div>
+    <label>📌 Uygulamayı ekrana sabitle<input type="checkbox" id="k_pin"></label>
+    <div class="hint">Kaydedince tablet "Uygulama sabitlensin mi?" diye sorar, onayla. Sabitlemeyi kaldırmak için bu kutuyu kapatıp kaydet. Ana ekrana dönmek için Ana ekran uygulamasını tekrar değiştirebilirsin.</div>
+  </details>
+
+  <details class="app-only"><summary>Yedek</summary>
+    <div class="hint">Tasarım, ayarlar, slayt resimleri, ayetler, not ve ezan sesi tek dosyada.</div>
+    <button onclick="Android.exportBackup()">💾 Yedeği dışa aktar</button>
+    <button onclick="if(confirm('Şu anki her şey yedektekiyle değiştirilsin mi?'))Android.importBackup()">📂 Yedekten geri yükle</button>
+  </details>
+
+  <details class="app-only" id="slideBox"><summary>Slayt (resim ve ayet)</summary>
+    <label>Slayt gösterisi<input type="checkbox" id="sl_enabled"></label>
+    <label>Namaz ekranı süresi (sn)<input type="number" id="sl_prayerSec" min="5" max="3600"></label>
+    <label>Resim / ayet süresi (sn)<input type="number" id="sl_slideSec" min="3" max="600"></label>
+    <label>Vakitten önce sabit (dk)<input type="number" id="sl_lockBefore" min="0" max="120"></label>
+    <label>Vakit girince sabit (dk)<input type="number" id="sl_lockAfter" min="0" max="120"></label>
+    <div class="hint" style="margin-top:8px">Resimler:</div>
+    <div id="sl_imgs" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px"></div>
+    <button onclick="document.getElementById('sl_up').click()">🖼️ Resim ekle</button>
+    <input type="file" id="sl_up" accept="image/*" multiple style="display:none" onchange="addSlideImages(this)">
+    <div class="hint" style="margin-top:8px">Ayet:</div>
+    <label>Ayet göster<input type="checkbox" id="sl_ayah"></label>
+    <label>Hangi ayetler<select id="sl_mode"><option value="auto">Uygulama önersin</option><option value="manual">Kendim seçeyim</option></select></label>
+    <div id="sl_manual" style="display:none">
+      <div id="sl_list"></div>
+      <div class="row2" style="margin-top:6px"><select id="q_sura" style="flex:1"><option>Yükleniyor…</option></select><input type="number" id="q_ayah" min="1" value="1" style="width:64px"></div>
+      <div id="q_prev" style="background:#111;border-radius:6px;padding:8px;margin:6px 0;font-size:14px"></div>
+      <button class="main" onclick="addAyah()">+ Bu ayeti ekle</button>
+    </div>
+    <div class="hint">Ayet sayfasının tasarımı ve arka planı için yukarıdan <b>📖 Ayet sayfası</b>'nı seç.</div>
   </details>
 
   <details open id="selBox"><summary>Seçili öğe</summary><div id="props"><div class="hint">Ekranda bir öğeye tıkla.</div></div></details>
@@ -97,8 +149,9 @@
   </details>
 
   <details><summary>Arka plan</summary>
+    <div class="hint" id="bgWhich"></div>
     <button onclick="document.getElementById('upBg').click()">🖼️ Arka plan resmi yükle</button>
-    <button class="danger" onclick="T.background.image='';changed()">Resmi kaldır</button>
+    <button class="danger" onclick="BG().image='';changed()">Resmi kaldır</button>
     <input type="file" id="upBg" accept="image/*" style="display:none" onchange="uploadBg(this)">
     <label>Karartma <input type="range" id="bgDim" min="0" max="90"><span id="bgDimV" class="hint"></span></label>
     <label>Motif
@@ -124,9 +177,12 @@
 <div id="toast"></div>
 
 <script>
-const DEFAULT = {"version": 2, "palette": {"bg": "#0B1712", "accent": "#D4AF37", "text": "#F2F2F2", "muted": "#9AA8A0", "rowText": "#F2F2F2", "rowNext": "#D4AF37", "rowCurrentBg": "#D4AF37", "rowCurrentText": "#0B1712"}, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.08}, "layouts": {"landscape": {"w": 1280, "h": 800, "elements": [{"type": "city", "x": 40, "y": 140, "w": 620, "h": 40, "size": 28, "color": "@accent", "font": "sans", "bold": false, "align": "center", "text": ""}, {"type": "clock", "x": 40, "y": 185, "w": 620, "h": 150, "size": 120, "color": "@text", "font": "sans", "bold": true, "align": "center", "secondsSize": 40, "secondsColor": "@muted"}, {"type": "date", "x": 40, "y": 340, "w": 620, "h": 40, "size": 28, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "hijri", "x": 40, "y": 385, "w": 620, "h": 36, "size": 26, "color": "@accent", "font": "sans", "bold": false, "align": "center"}, {"type": "line", "x": 240, "y": 445, "w": 220, "h": 2, "color": "@accent"}, {"type": "nextLabel", "x": 40, "y": 470, "w": 620, "h": 36, "size": 26, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "countdown", "x": 40, "y": 510, "w": 620, "h": 95, "size": 72, "color": "@accent", "font": "mono", "bold": true, "align": "center"}, {"type": "status", "x": 40, "y": 615, "w": 620, "h": 28, "size": 18, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "prayers", "x": 690, "y": 24, "w": 566, "h": 752, "orientation": "vertical", "nameSize": 40, "timeSize": 46, "padding": 28, "gap": 8, "radius": 14, "font": "sans", "nameBold": false, "timeBold": true, "rowText": "@rowText", "nextText": "@rowNext", "currentBg": "@rowCurrentBg", "currentText": "@rowCurrentText"}]}, "portrait": {"w": 450, "h": 900, "elements": [{"type": "city", "x": 20, "y": 70, "w": 410, "h": 34, "size": 24, "color": "@accent", "text": "", "font": "sans", "bold": false, "align": "center"}, {"type": "clock", "x": 20, "y": 108, "w": 410, "h": 120, "size": 96, "color": "@text", "font": "sans", "bold": true, "align": "center", "secondsSize": 30, "secondsColor": "@muted"}, {"type": "date", "x": 20, "y": 232, "w": 410, "h": 32, "size": 22, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "hijri", "x": 20, "y": 268, "w": 410, "h": 30, "size": 21, "color": "@accent", "font": "sans", "bold": false, "align": "center"}, {"type": "line", "x": 125, "y": 318, "w": 200, "h": 2, "color": "@accent"}, {"type": "nextLabel", "x": 20, "y": 338, "w": 410, "h": 30, "size": 21, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "countdown", "x": 20, "y": 372, "w": 410, "h": 76, "size": 58, "color": "@accent", "font": "mono", "bold": true, "align": "center"}, {"type": "prayers", "x": 24, "y": 470, "w": 402, "h": 390, "orientation": "vertical", "nameSize": 30, "timeSize": 34, "padding": 22, "gap": 6, "radius": 12, "font": "sans", "nameBold": false, "timeBold": true, "rowText": "@rowText", "nextText": "@rowNext", "currentBg": "@rowCurrentBg", "currentText": "@rowCurrentText"}, {"type": "status", "x": 20, "y": 866, "w": 410, "h": 22, "size": 14, "color": "@muted", "font": "sans", "bold": false, "align": "center"}]}}};
+const DEFAULT = {"version": 2, "palette": {"bg": "#0B1712", "accent": "#D4AF37", "text": "#F2F2F2", "muted": "#9AA8A0", "rowText": "#F2F2F2", "rowNext": "#D4AF37", "rowCurrentBg": "#D4AF37", "rowCurrentText": "#0B1712"}, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.08}, "layouts": {"landscape": {"w": 1280, "h": 800, "elements": [{"type": "city", "x": 40, "y": 140, "w": 620, "h": 40, "size": 28, "color": "@accent", "font": "sans", "bold": false, "align": "center", "text": ""}, {"type": "clock", "x": 40, "y": 185, "w": 620, "h": 150, "size": 120, "color": "@text", "font": "sans", "bold": true, "align": "center", "secondsSize": 40, "secondsColor": "@muted"}, {"type": "date", "x": 40, "y": 340, "w": 620, "h": 40, "size": 28, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "hijri", "x": 40, "y": 385, "w": 620, "h": 36, "size": 26, "color": "@accent", "font": "sans", "bold": false, "align": "center"}, {"type": "line", "x": 240, "y": 445, "w": 220, "h": 2, "color": "@accent"}, {"type": "nextLabel", "x": 40, "y": 470, "w": 620, "h": 36, "size": 26, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "countdown", "x": 40, "y": 510, "w": 620, "h": 95, "size": 72, "color": "@accent", "font": "mono", "bold": true, "align": "center"}, {"type": "status", "x": 40, "y": 615, "w": 620, "h": 28, "size": 18, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "prayers", "x": 690, "y": 24, "w": 566, "h": 752, "orientation": "vertical", "nameSize": 40, "timeSize": 46, "padding": 28, "gap": 8, "radius": 14, "font": "sans", "nameBold": false, "timeBold": true, "rowText": "@rowText", "nextText": "@rowNext", "currentBg": "@rowCurrentBg", "currentText": "@rowCurrentText"}]}, "portrait": {"w": 450, "h": 900, "elements": [{"type": "city", "x": 20, "y": 70, "w": 410, "h": 34, "size": 24, "color": "@accent", "text": "", "font": "sans", "bold": false, "align": "center"}, {"type": "clock", "x": 20, "y": 108, "w": 410, "h": 120, "size": 96, "color": "@text", "font": "sans", "bold": true, "align": "center", "secondsSize": 30, "secondsColor": "@muted"}, {"type": "date", "x": 20, "y": 232, "w": 410, "h": 32, "size": 22, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "hijri", "x": 20, "y": 268, "w": 410, "h": 30, "size": 21, "color": "@accent", "font": "sans", "bold": false, "align": "center"}, {"type": "line", "x": 125, "y": 318, "w": 200, "h": 2, "color": "@accent"}, {"type": "nextLabel", "x": 20, "y": 338, "w": 410, "h": 30, "size": 21, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "countdown", "x": 20, "y": 372, "w": 410, "h": 76, "size": 58, "color": "@accent", "font": "mono", "bold": true, "align": "center"}, {"type": "prayers", "x": 24, "y": 470, "w": 402, "h": 390, "orientation": "vertical", "nameSize": 30, "timeSize": 34, "padding": 22, "gap": 6, "radius": 12, "font": "sans", "nameBold": false, "timeBold": true, "rowText": "@rowText", "nextText": "@rowNext", "currentBg": "@rowCurrentBg", "currentText": "@rowCurrentText"}, {"type": "status", "x": 20, "y": 866, "w": 410, "h": 22, "size": 14, "color": "@muted", "font": "sans", "bold": false, "align": "center"}]}, "ayahLandscape": {"w": 1280, "h": 800, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "stars", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "ayahArabic", "x": 80, "y": 110, "w": 1120, "h": 330, "size": 58, "color": "@text", "font": "serif", "bold": false, "align": "center"}, {"type": "line", "x": 540, "y": 470, "w": 200, "h": 2, "color": "@accent"}, {"type": "ayahTurkish", "x": 100, "y": 500, "w": 1080, "h": 200, "size": 32, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "ayahRef", "x": 100, "y": 715, "w": 1080, "h": 40, "size": 24, "color": "@accent", "font": "sans", "bold": false, "align": "center"}]}, "ayahPortrait": {"w": 450, "h": 900, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "stars", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "ayahArabic", "x": 24, "y": 110, "w": 402, "h": 380, "size": 40, "color": "@text", "font": "serif", "bold": false, "align": "center"}, {"type": "line", "x": 145, "y": 515, "w": 160, "h": 2, "color": "@accent"}, {"type": "ayahTurkish", "x": 24, "y": 540, "w": 402, "h": 270, "size": 22, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "ayahRef", "x": 24, "y": 825, "w": 402, "h": 34, "size": 18, "color": "@accent", "font": "sans", "bold": false, "align": "center"}]}}};
+const SAMPLE_AYAH = {"ar": "الَّذِينَ آمَنُوا وَتَطْمَئِنُّ قُلُوبُهُمْ بِذِكْرِ اللَّهِ ۗ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ", "tr": "Onlar inanmışlar, kalbleri Allah'ı anmakla huzura kavuşmuştur. Dikkat edin, kalbler ancak Allah'ı anmakla huzura kavuşur.", "ref": "Ra'd Sûresi, 28. Ayet"};
+const LAYOUTS = ["landscape", "portrait", "ayahLandscape", "ayahPortrait"];
 const IN_APP = typeof window.Android !== "undefined";
-let mode = "landscape";
+let mode = "landscape", page = "namaz", dev = "landscape";
+function BG() { return L().background || T.background; }
 let SET = null; // uygulama ayarları (sadece uygulama içinde)
 function L() { return T.layouts[mode]; }
 function E() { return L().elements; }
@@ -139,8 +195,8 @@ function migrate(t) {
   out.version = 2;
   out.palette = Object.assign(clone(DEFAULT.palette), out.palette || {});
   out.background = Object.assign(clone(DEFAULT.background), out.background || {});
-  for (const m of ["landscape", "portrait"]) if (!out.layouts[m]) out.layouts[m] = clone(DEFAULT.layouts[m]);
-  for (const m of ["landscape", "portrait"]) for (const e of out.layouts[m].elements)
+  for (const m of LAYOUTS) if (!out.layouts[m]) out.layouts[m] = clone(DEFAULT.layouts[m]);
+  for (const m of LAYOUTS) for (const e of out.layouts[m].elements)
     if (e.type === "icon") { if (!e.icon && !e.svg && e.png) e.src = e.png; delete e.png; }
   return out;
 }
@@ -187,7 +243,13 @@ const TYPES = {
   nextLabel: { name: "Kalan süre yazısı", sample: () => "İkindi vaktine kalan", def: { w: 450, h: 36, size: 26, color: "@muted", font: "sans", align: "center" } },
   countdown: { name: "Geri sayım",     sample: () => "00:24:38", def: { w: 400, h: 90, size: 72, color: "@accent", font: "mono", bold: true, align: "center" } },
   status:    { name: "Durum yazısı",   sample: () => "İnternet yok, kayıtlı vakitler gösteriliyor", def: { w: 500, h: 28, size: 18, color: "@muted", font: "sans", align: "center" } },
-  text:      { name: "Serbest yazı / ayet", sample: e => e.text, def: { w: 600, h: 90, size: 36, color: "@text", font: "serif", align: "center", text: "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ" } },
+  ayahArabic:  { name: "Ayet (Arapça)", sample: () => SAMPLE_AYAH.ar, def: { w: 900, h: 300, size: 56, color: "@text", font: "serif", align: "center" } },
+  ayahTurkish: { name: "Ayet (Türkçe meal)", sample: () => SAMPLE_AYAH.tr, def: { w: 900, h: 180, size: 30, color: "@text", font: "sans", align: "center" } },
+  ayahRef:     { name: "Ayet kaynağı", sample: () => SAMPLE_AYAH.ref, def: { w: 700, h: 40, size: 24, color: "@accent", font: "sans", align: "center" } },
+  calendar:  { name: "Aylık takvim", def: { w: 420, h: 380, size: 22, color: "@text", accentColor: "@accent", font: "sans" } },
+  events:    { name: "Yaklaşan etkinlikler", def: { w: 520, h: 200, size: 24, color: "@text", accentColor: "@accent", font: "sans", align: "left", maxItems: 5, days: 7 } },
+  note:      { name: "Not (kalemle)", def: { w: 420, h: 260 } },
+  text:      { name: "Serbest yazı", sample: e => e.text, def: { w: 600, h: 90, size: 36, color: "@text", font: "serif", align: "center", text: "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ" } },
   line:      { name: "Çizgi",          def: { w: 220, h: 2, color: "@accent" } },
   prayers:   { name: "Vakit listesi",  def: { w: 560, h: 600, orientation: "vertical", nameSize: 40, timeSize: 46, padding: 28, gap: 8, radius: 14, font: "sans", nameBold: false, timeBold: true, rowText: "@rowText", nextText: "@rowNext", currentBg: "@rowCurrentBg", currentText: "@rowCurrentText" } },
   icon:      { name: "İkon",           def: { w: 120, h: 120, color: "@accent" } },
@@ -252,6 +314,13 @@ function motifCss(kind, color) {
 function elInner(e) {
   const t = TYPES[e.type];
   if (e.type === "line") return "";
+  if (e.type === "note") return `<div style="width:100%;height:100%;border:2px dashed ${colorOf("@muted")};border-radius:8px;display:flex;align-items:center;justify-content:center;color:${colorOf("@muted")};font-size:24px">✏️ Not</div>`;
+  if (e.type === "calendar") return calPreview(e);
+  if (e.type === "events") {
+    const acc = colorOf(e.accentColor);
+    const rows = [["Bugün 18:00", "Ders"], ["Yarın", "Kandil"], ["5 Ara Cmt 10:00", "Aile ziyareti"], ["8 Ara Sal 19:30", "Sohbet"]].slice(0, e.maxItems || 5);
+    return `<div class="txt" style="white-space:pre-wrap;text-align:${e.align || "left"};align-self:flex-start">` + rows.map(r => `<span style="color:${acc}">${r[0]}</span>  ${r[1]}`).join("\n") + `</div>`;
+  }
   if (e.type === "icon") return e.src ? `<img src="${e.src}">` : iconSvg(e, "100%", "100%");
   if (e.type === "prayers") {
     const hor = e.orientation === "horizontal";
@@ -268,29 +337,55 @@ function elInner(e) {
   txt = txt.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   if (e.type === "clock" && e.secondsSize > 0) txt = `<span class="hm">${now().hm}</span> <span class="ss" style="font-size:${e.secondsSize}px;color:${colorOf(e.secondsColor)};font-weight:400">${now().s}</span>`;
   const ta = { left: "left", right: "right" }[e.align] || "center";
-  return `<div class="txt" style="text-align:${ta}">${txt}</div>`;
+  return `<div class="txt" dir="auto" style="text-align:${ta}">${txt}</div>`;
 }
 
+function calPreview(e) {
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth(), today = d.getDate();
+  const first = (new Date(y, m, 1).getDay() + 6) % 7, len = new Date(y, m + 1, 0).getDate();
+  const months = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+  const acc = colorOf(e.accentColor), mut = colorOf("@muted"), col = colorOf(e.color);
+  let h = `<div style="width:100%;height:100%;display:flex;flex-direction:column;color:${col};font-size:${e.size}px">`;
+  h += `<div style="flex:0 0 14%;display:flex;align-items:center;justify-content:center;color:${acc};font-weight:bold;font-size:${e.size * 1.1}px">${months[m]} ${y}</div>`;
+  h += `<div style="flex:0 0 10%;display:grid;grid-template-columns:repeat(7,1fr);text-align:center;color:${mut};font-size:${e.size * 0.75}px">` + ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"].map(x => `<div>${x}</div>`).join("") + `</div>`;
+  h += `<div style="flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(6,1fr);text-align:center">`;
+  for (let i = 0; i < 42; i++) {
+    const n = i - first + 1, inM = n >= 1 && n <= len, isT = n === today;
+    const dot = inM && [3, 8, 12, 19, 25].includes(n) ? `<div style="width:5px;height:5px;border-radius:50%;background:${acc};margin:1px auto 0"></div>` : "";
+    h += `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="${isT ? `background:${acc};color:#000;border-radius:50%;padding:0 .35em;font-weight:bold` : ""}">${inM ? n : ""}</span>${dot}</div>`;
+  }
+  return h + "</div></div>";
+}
 function elStyle(e) {
   let s = `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px;opacity:${e.opacity ?? 1};`;
   if (e.type === "line") s += `background:${colorOf(e.color)};`;
-  else if (e.type !== "prayers" && e.type !== "icon") {
+  else if (!["prayers", "icon", "calendar", "note"].includes(e.type)) {
     s += `color:${colorOf(e.color)};font-size:${e.size}px;font-family:${FONT_CSS[e.font] || FONT_CSS.sans};font-weight:${e.bold ? 700 : e.font === "light" ? 300 : 400};`;
   }
   if (e.visible === false) s += "display:none;";
   return s;
 }
 
+const MULTI = ["text", "ayahArabic", "ayahTurkish"];
+const FIT = ["ayahArabic", "ayahTurkish"];
 function renderStage() {
-  const b = T.background;
+  const b = BG();
   let html = `<div class="layer" style="background:${colorOf(b.color || "@bg")}"></div>`;
   if (b.image) html += `<div class="layer" style="background:url(${b.image}) center/cover"></div>`;
   if (b.dim > 0) html += `<div class="layer" style="background:rgba(0,0,0,${b.dim})"></div>`;
   if (b.motif && b.motif !== "none") html += `<div class="layer" style="background-image:${motifCss(b.motif, colorOf(b.motifColor))};opacity:${b.motifOpacity}"></div>`;
   E().forEach((e, i) => {
-    html += `<div class="el ${i === sel ? "sel" : ""} ${e.type === "text" ? "multi" : ""}" data-i="${i}" style="${elStyle(e)}">${elInner(e)}<div class="handle"></div></div>`;
+    html += `<div class="el ${i === sel ? "sel" : ""} ${MULTI.includes(e.type) ? "multi" : ""}" data-i="${i}" style="${elStyle(e)}">${elInner(e)}<div class="handle"></div></div>`;
   });
   screen.innerHTML = html;
+  // Ayet yazısı kutuya sığsın diye küçültülür (uygulamada da öyle)
+  E().forEach((e, i) => {
+    if (!FIT.includes(e.type)) return;
+    const d = screen.querySelector(`.el[data-i="${i}"]`), t = d && d.querySelector(".txt");
+    if (!t) return;
+    let fs = e.size;
+    while (t.scrollHeight > d.clientHeight && fs > 10) { fs -= 2; d.style.fontSize = fs + "px"; }
+  });
 }
 
 // ---------- Sürükle / büyüt ----------
@@ -414,7 +509,7 @@ function renderProps() {
   h += `<div class="row2">` + ["x", "y", "w", "h"].map(k => `<span style="font-size:12px">${{ x: "X", y: "Y", w: "Gen.", h: "Yük." }[k]} <input type="number" id="pos_${k}" value="${e[k]}" style="width:58px"></span>`).join("") + `</div>`;
   setTimeout(() => ["x", "y", "w", "h"].forEach(k => { const pe = document.getElementById("pos_" + k); if (pe) pe.onchange = ev => { pushHist(); e[k] = +ev.target.value; changed(); }; }));
   h += `<div><button onclick="center('x')">↔ Yatay ortala</button><button onclick="center('y')">↕ Dikey ortala</button></div>`;
-  if (["clock", "city", "date", "hijri", "nextLabel", "countdown", "status", "text"].includes(t)) {
+  if (["clock", "city", "date", "hijri", "nextLabel", "countdown", "status", "text", "ayahArabic", "ayahTurkish", "ayahRef"].includes(t)) {
     if (t === "text") h += textInput(e, "text", "Yazı (Arapça da olur, Enter ile alt satır)", true);
     if (t === "city") h += textInput(e, "text", "Şehir adı (boşsa Bochum)");
     h += numInput(e, "size", "Yazı boyutu", 6, 300);
@@ -425,6 +520,20 @@ function renderProps() {
     if (t === "clock") { h += numInput(e, "secondsSize", "Saniye boyutu (0 = gizle)", 0, 200); h += colorInput(e, "secondsColor", "Saniye rengi"); }
   }
   if (t === "line" || (t === "icon" && !e.src)) h += colorInput(e, "color", "Renk");
+  if (t === "calendar" || t === "events") {
+    h += numInput(e, "size", "Yazı boyutu", 6, 200);
+    h += colorInput(e, "color", "Yazı rengi");
+    h += colorInput(e, "accentColor", "Vurgu rengi");
+    h += selInput(e, "font", "Yazı tipi", FONTS);
+  }
+  if (t === "events") {
+    h += numInput(e, "maxItems", "En fazla kaç etkinlik", 1, 30);
+    h += numInput(e, "days", "Kaç gün ilerisi", 1, 60);
+    h += selInput(e, "align", "Hizalama", { left: "Sola", center: "Ortaya", right: "Sağa" });
+    h += '<div class="hint">Etkinlikler Google Takvim\'den gelir (Ayarlar → Takvim). Dokununca tam takvim açılır.</div>';
+  }
+  if (t === "calendar") h += '<div class="hint">Dokununca tam ekran takvim açılır.</div>';
+  if (t === "note") h += '<div class="hint">Notu yazmak için üstteki ✏️ Not düğmesine bas ya da tablette bu kutuya dokun.</div>';
   if (t === "prayers") {
     h += selInput(e, "orientation", "Dizilim", { vertical: "Alt alta", horizontal: "Yan yana" });
     h += numInput(e, "nameSize", "Vakit adı boyutu", 6, 200);
@@ -450,7 +559,7 @@ function renderProps() {
 function renderSide() {
   document.getElementById("palette").innerHTML = COLOR_KEYS.map(k => `<label>${PALETTE_NAMES[k]}<input type="color" data-k="${k}" value="${T.palette[k]}"></label>`).join("");
   document.querySelectorAll("#palette input").forEach(inp => { inp.onfocus = () => pushHist(); inp.oninput = () => { T.palette[inp.dataset.k] = inp.value; changed(); }; });
-  const b = T.background;
+  const b = BG();
   const dim = document.getElementById("bgDim"); dim.value = Math.round((b.dim || 0) * 100); document.getElementById("bgDimV").textContent = dim.value + "%";
   dim.onpointerdown = () => pushHist(); dim.oninput = () => { b.dim = dim.value / 100; document.getElementById("bgDimV").textContent = dim.value + "%"; changed(); };
   const m = document.getElementById("bgMotif"); m.value = b.motif || "none"; m.onchange = () => { pushHist(); b.motif = m.value; changed(); };
@@ -476,8 +585,8 @@ async function uploadBg(input) {
   const k = Math.min(1, 1600 / Math.max(img.width, img.height));
   const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  pushHist(); T.background.image = c.toDataURL("image/jpeg", 0.85);
-  if (!T.background.dim) T.background.dim = 0.3;
+  pushHist(); BG().image = c.toDataURL("image/jpeg", 0.85);
+  if (!BG().dim) BG().dim = 0.3;
   changed(true); toast("Arka plan eklendi");
 }
 async function uploadIcon(input) {
@@ -512,7 +621,7 @@ async function iconPng(e) {
 }
 async function buildExport() {
   const out = clone(T);
-  for (const m of ["landscape", "portrait"]) for (const e of out.layouts[m].elements)
+  for (const m of LAYOUTS) for (const e of out.layouts[m].elements)
     if (e.type === "icon") { e.png = await iconPng(e); delete e.src; }
   return out;
 }
@@ -542,11 +651,15 @@ function fit() {
   screen.style.transform = `scale(${scale})`;
   wrap.style.width = W * scale + "px"; wrap.style.height = H * scale + "px";
 }
-function setMode(m) {
-  mode = m; sel = -1;
-  document.getElementById("m_landscape").classList.toggle("on", m === "landscape");
-  document.getElementById("m_portrait").classList.toggle("on", m === "portrait");
-  renderStage(); renderProps(); fit();
+function setPage(p) { page = p; setMode(); }
+function setDev(d) { dev = d; setMode(); }
+function setMode() {
+  mode = page === "ayah" ? (dev === "landscape" ? "ayahLandscape" : "ayahPortrait") : dev;
+  sel = -1;
+  for (const [id, on] of [["m_landscape", dev === "landscape"], ["m_portrait", dev === "portrait"], ["p_namaz", page === "namaz"], ["p_ayah", page === "ayah"]])
+    document.getElementById(id).classList.toggle("on", on);
+  document.getElementById("bgWhich").textContent = page === "ayah" ? "Ayet sayfasının arka planı" : "Namaz sayfasının arka planı";
+  renderSide(); renderStage(); renderProps(); fit();
 }
 
 // ---------- Uygulama içi: ayarlar ve kaydet ----------
@@ -557,6 +670,25 @@ function renderAppSettings() {
   document.getElementById("offs").innerHTML = names.map((n, i) => `<label>${n}<input type="number" min="-30" max="30" value="${SET.offsets[i] || 0}" data-i="${i}"></label>`).join("");
   document.querySelectorAll("#offs input").forEach(inp => inp.onchange = () => SET.offsets[+inp.dataset.i] = +inp.value || 0);
 }
+function renderExtraSettings() {
+  SET.night = Object.assign({ enabled: false, afterIsha: 60, beforeImsak: 30, level: 10 }, SET.night || {});
+  const u = document.getElementById("calUrl"); u.value = SET.calendarUrl || ""; u.oninput = () => SET.calendarUrl = u.value.trim();
+  const ne = document.getElementById("n_en"); ne.checked = !!SET.night.enabled; ne.onchange = () => SET.night.enabled = ne.checked;
+  for (const [id, k] of [["n_after", "afterIsha"], ["n_before", "beforeImsak"], ["n_level", "level"]]) {
+    const el = document.getElementById(id); el.value = SET.night[k]; el.onchange = () => SET.night[k] = +el.value || 0;
+  }
+  const kp = document.getElementById("k_pin"); kp.checked = !!SET.kioskPin; kp.onchange = () => SET.kioskPin = kp.checked;
+}
+function testCal() {
+  const url = document.getElementById("calUrl").value.trim();
+  if (!url) { document.getElementById("calRes").textContent = "Önce adresi yapıştır"; return; }
+  document.getElementById("calRes").textContent = "Deneniyor…";
+  Android.testCalendar(url);
+}
+window.onCalendarTest = text => {
+  const r = JSON.parse(text);
+  document.getElementById("calRes").textContent = r.ok ? `✅ Bağlandı: önümüzdeki 60 günde ${r.count} etkinlik` : `❌ Olmadı: ${r.error}`;
+};
 function searchCity() {
   const q = document.getElementById("cityQ").value.trim(); if (!q) return;
   document.getElementById("cityRes").innerHTML = '<div class="hint">Aranıyor…</div>';
@@ -575,10 +707,79 @@ function pickCity(i) {
   document.getElementById("cityRes").innerHTML = "";
   renderAppSettings(); renderStage(); toast("Konum: " + x.name);
 }
+// ---------- Slayt ayarları ----------
+let SL = null;
+function renderSlides() {
+  for (const k of ["enabled"]) { const c = document.getElementById("sl_" + k); c.checked = !!SL[k]; c.onchange = () => SL[k] = c.checked; }
+  const ay = document.getElementById("sl_ayah"); ay.checked = !!SL.ayahEnabled; ay.onchange = () => SL.ayahEnabled = ay.checked;
+  for (const k of ["prayerSec", "slideSec", "lockBefore", "lockAfter"]) { const n = document.getElementById("sl_" + k); n.value = SL[k]; n.onchange = () => SL[k] = +n.value || 0; }
+  const md = document.getElementById("sl_mode"); md.value = SL.ayahMode; md.onchange = () => { SL.ayahMode = md.value; renderSlides(); };
+  document.getElementById("sl_imgs").innerHTML = SL.images.map((im, i) =>
+    `<div style="position:relative"><img src="${im.thumb}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px"><button style="position:absolute;top:0;right:0;padding:2px 6px" onclick="SL.images.splice(${i},1);renderSlides()">✖</button></div>`).join("") || '<div class="hint" style="grid-column:1/-1">Henüz resim yok</div>';
+  const manual = SL.ayahMode === "manual";
+  document.getElementById("sl_manual").style.display = manual ? "block" : "none";
+  if (manual) {
+    loadQuran();
+    document.getElementById("sl_list").innerHTML = SL.manual.map((a, i) =>
+      `<div class="row2" style="justify-content:space-between;border-bottom:1px solid #333;padding:3px 0"><span style="font-size:12px">📖 ${a.ref}</span><button onclick="SL.manual.splice(${i},1);renderSlides()">✖</button></div>`).join("") || '<div class="hint">Henüz ayet seçilmedi</div>';
+  }
+}
+async function addSlideImages(input) {
+  const files = [...input.files]; input.value = "";
+  for (const f of files) {
+    try {
+      const img = await loadImg(await readFile(f));
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const name = Android.addSlideImage(c.toDataURL("image/jpeg", 0.85));
+      if (!name) { toast("Resim kaydedilemedi"); continue; }
+      const t = document.createElement("canvas"), tk = 160 / Math.max(img.width, img.height);
+      t.width = Math.round(img.width * tk); t.height = Math.round(img.height * tk);
+      t.getContext("2d").drawImage(img, 0, 0, t.width, t.height);
+      SL.images.push({ file: name, thumb: t.toDataURL("image/jpeg", 0.7) });
+    } catch (e) { toast("Resim açılamadı"); }
+  }
+  renderSlides(); toast(files.length + " resim eklendi");
+}
+let quranLoading = false;
+function loadQuran() {
+  if (window.QURAN) return fillSuras();
+  if (quranLoading) return;
+  quranLoading = true;
+  const sc = document.createElement("script"); sc.src = "quran.js"; sc.onload = fillSuras;
+  sc.onerror = () => toast("Kur'an verisi yüklenemedi");
+  document.head.appendChild(sc);
+}
+function fillSuras() {
+  const sel = document.getElementById("q_sura");
+  if (sel.dataset.ok) return;
+  sel.innerHTML = QURAN.names.map((n, i) => `<option value="${i}">${i + 1}. ${n} (${QURAN.ar[i].length})</option>`).join("");
+  sel.dataset.ok = 1;
+  sel.onchange = () => { document.getElementById("q_ayah").value = 1; previewAyah(); };
+  document.getElementById("q_ayah").oninput = previewAyah;
+  previewAyah();
+}
+function curAyah() {
+  if (!window.QURAN) return null;
+  const s = +document.getElementById("q_sura").value, n = +document.getElementById("q_ayah").value;
+  if (!(n >= 1 && n <= QURAN.ar[s].length)) return null;
+  return { ar: QURAN.ar[s][n - 1], tr: QURAN.tr[s][n - 1], ref: `${QURAN.names[s]} Sûresi, ${n}. Ayet` };
+}
+function previewAyah() {
+  const a = curAyah(), p = document.getElementById("q_prev");
+  const esc = x => x.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  p.innerHTML = a ? `<div dir="rtl" style="font-size:20px;line-height:1.7;font-family:serif">${esc(a.ar)}</div><div style="margin-top:6px">${esc(a.tr)}</div><div style="color:#D4AF37;margin-top:4px">${esc(a.ref)}</div>` : '<div class="hint">Bu surede o numarada ayet yok</div>';
+}
+function addAyah() {
+  const a = curAyah(); if (!a) return;
+  SL.manual.push(a); renderSlides(); toast("Eklendi: " + a.ref);
+}
+
 async function appSave() {
   try {
     const out = await buildExport();
-    const res = Android.save(JSON.stringify(out), JSON.stringify(SET));
+    const res = Android.save(JSON.stringify(out), JSON.stringify(SET), JSON.stringify(SL));
     if (res !== "ok") alert("Kaydedilemedi: " + res);
   } catch (err) { alert("Kaydedilemedi: " + err); }
 }
@@ -590,9 +791,12 @@ if (IN_APP) {
   SET = JSON.parse(Android.getSettings());
   if (!Array.isArray(SET.offsets) || SET.offsets.length !== 6) SET.offsets = [0, 0, 0, 0, 0, 0];
   renderAppSettings();
-  try { if (JSON.parse(Android.getInfo()).portrait) mode = "portrait"; } catch (e) {}
+  renderExtraSettings();
+  SL = Object.assign({ enabled: true, prayerSec: 30, slideSec: 15, lockBefore: 15, lockAfter: 10, images: [], ayahEnabled: true, ayahMode: "auto", manual: [] }, JSON.parse(Android.getSlides()));
+  renderSlides();
+  try { if (JSON.parse(Android.getInfo()).portrait) dev = "portrait"; } catch (e) {}
 }
-buildStatic(); renderSide(); setMode(mode);
+buildStatic(); setMode();
 </script>
 </body>
 </html>

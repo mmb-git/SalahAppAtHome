@@ -45,6 +45,7 @@ class SettingsActivity : Activity() {
                     type = if (accept.contains("image") && !accept.contains("svg")) "image/*" else "*/*"
                 }
                 return try {
+                    Kiosk.unpinForPicker(this@SettingsActivity)
                     startActivityForResult(Intent.createChooser(intent, "Dosya seç"), REQ_FILE)
                     true
                 } catch (e: ActivityNotFoundException) {
@@ -60,6 +61,27 @@ class SettingsActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if ((requestCode == REQ_EXPORT || requestCode == REQ_IMPORT) && resultCode == RESULT_OK && uri != null) {
+            Thread {
+                val msg = try {
+                    if (requestCode == REQ_EXPORT) {
+                        BackupManager.exportTo(this, uri)
+                        "Yedek kaydedildi"
+                    } else {
+                        BackupManager.importFrom(this, uri)
+                        "Yedek geri yüklendi"
+                    }
+                } catch (e: Throwable) {
+                    "Olmadı: ${e.message}"
+                }
+                runOnUiThread {
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    if (requestCode == REQ_IMPORT && msg.startsWith("Yedek")) finish()
+                }
+            }.start()
+            return
+        }
         if (requestCode == REQ_FILE) {
             pendingFiles?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
             pendingFiles = null
@@ -80,17 +102,29 @@ class SettingsActivity : Activity() {
         fun getSettings(): String = AppSettings(this@SettingsActivity).toJson()
 
         @JavascriptInterface
+        fun getSlides(): String = SlideStore.json(this@SettingsActivity)
+
+        @JavascriptInterface
+        fun addSlideImage(dataUrl: String): String = try {
+            SlideStore.addImage(this@SettingsActivity, dataUrl)
+        } catch (e: Exception) {
+            ""
+        }
+
+        @JavascriptInterface
         fun getInfo(): String = JSONObject()
             .put("portrait", resources.configuration.smallestScreenWidthDp < 600)
             .toString()
 
         /** Başarılıysa "ok", değilse hata mesajı döner */
         @JavascriptInterface
-        fun save(theme: String, settings: String): String {
+        fun save(theme: String, settings: String, slides: String): String {
             return try {
                 ThemeStore.save(this@SettingsActivity, theme)
+                SlideStore.save(this@SettingsActivity, slides)
                 val s = AppSettings(this@SettingsActivity)
                 s.saveJson(settings)
+                if (s.calendarUrl.isBlank()) CalendarStore.clear(this@SettingsActivity)
                 s.bumpVersion()
                 runOnUiThread {
                     Toast.makeText(this@SettingsActivity, "Kaydedildi", Toast.LENGTH_SHORT).show()
@@ -106,6 +140,69 @@ class SettingsActivity : Activity() {
         fun resetTheme() {
             ThemeStore.reset(this@SettingsActivity)
             AppSettings(this@SettingsActivity).bumpVersion()
+        }
+
+        @JavascriptInterface
+        fun openCalendar() {
+            runOnUiThread { startActivity(Intent(this@SettingsActivity, CalendarActivity::class.java)) }
+        }
+
+        @JavascriptInterface
+        fun openNote() {
+            runOnUiThread { startActivity(Intent(this@SettingsActivity, NoteActivity::class.java)) }
+        }
+
+        /** Tabletin "Varsayılan ana ekran uygulaması" ayarını açar */
+        @JavascriptInterface
+        fun openHomeSettings() {
+            runOnUiThread {
+                Kiosk.unpinForPicker(this@SettingsActivity)
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS))
+                } catch (e: Exception) {
+                    startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun exportBackup() {
+            runOnUiThread {
+                Kiosk.unpinForPicker(this@SettingsActivity)
+                val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_TITLE, "namaz-ekrani-yedek-${java.time.LocalDate.now()}.json")
+                }
+                startActivityForResult(i, REQ_EXPORT)
+            }
+        }
+
+        @JavascriptInterface
+        fun importBackup() {
+            runOnUiThread {
+                Kiosk.unpinForPicker(this@SettingsActivity)
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+                startActivityForResult(i, REQ_IMPORT)
+            }
+        }
+
+        /** Takvim adresini dener, sonucu window.onCalendarTest(jsonText) ile verir */
+        @JavascriptInterface
+        fun testCalendar(url: String) {
+            Thread {
+                val result = try {
+                    val text = CalendarStore.download(url)
+                    val n = CalendarStore.countUpcoming(text)
+                    JSONObject().put("ok", true).put("count", n).toString()
+                } catch (e: Throwable) {
+                    JSONObject().put("ok", false).put("error", e.message ?: e.toString()).toString()
+                }
+                web.post { web.evaluateJavascript("window.onCalendarTest(${JSONObject.quote(result)})", null) }
+            }.start()
         }
 
         @JavascriptInterface
@@ -157,5 +254,7 @@ class SettingsActivity : Activity() {
 
     companion object {
         private const val REQ_FILE = 42
+        private const val REQ_EXPORT = 43
+        private const val REQ_IMPORT = 44
     }
 }

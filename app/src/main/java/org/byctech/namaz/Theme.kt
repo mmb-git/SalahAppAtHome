@@ -39,10 +39,13 @@ object ThemeStore {
  * { palette, background, layouts: { landscape: {w,h,elements}, portrait: {w,h,elements} } }
  * Eski biçim (köke "elements") yatay yerleşim sayılır.
  */
-class Theme(user: JSONObject, def: JSONObject, portrait: Boolean) {
+class Theme(user: JSONObject, def: JSONObject, key: String) {
     val palette: JSONObject = user.optJSONObject("palette") ?: def.optJSONObject("palette") ?: JSONObject()
-    val background: JSONObject = user.optJSONObject("background") ?: def.optJSONObject("background") ?: JSONObject()
-    private val layout: JSONObject = pick(user, portrait) ?: pick(def, portrait) ?: pick(def, !portrait) ?: JSONObject()
+    private val layout: JSONObject = pick(user, key) ?: pick(def, key) ?: pick(def, "landscape") ?: JSONObject()
+    /** Sayfanın kendi arka planı varsa o (ayet sayfası), yoksa genel arka plan */
+    val background: JSONObject = layout.optJSONObject("background")
+        ?: user.optJSONObject("background") ?: def.optJSONObject("background") ?: JSONObject()
+    private val portrait = key.endsWith("ortrait")
     val elements: JSONArray = layout.optJSONArray("elements") ?: JSONArray()
     val designW: Int = layout.optInt("w", if (portrait) 450 else 1280)
     val designH: Int = layout.optInt("h", if (portrait) 900 else 800)
@@ -59,10 +62,10 @@ class Theme(user: JSONObject, def: JSONObject, portrait: Boolean) {
     }
 
     companion object {
-        private fun pick(root: JSONObject, portrait: Boolean): JSONObject? {
+        private fun pick(root: JSONObject, key: String): JSONObject? {
             val layouts = root.optJSONObject("layouts")
-            if (layouts != null) return layouts.optJSONObject(if (portrait) "portrait" else "landscape")
-            if (!portrait && root.has("elements")) {
+            if (layouts != null) return layouts.optJSONObject(key)
+            if (key == "landscape" && root.has("elements")) {
                 val s = root.optJSONObject("screen")
                 return JSONObject()
                     .put("w", s?.optInt("w", 1280) ?: 1280)
@@ -72,14 +75,15 @@ class Theme(user: JSONObject, def: JSONObject, portrait: Boolean) {
             return null
         }
 
-        fun load(context: Context, portrait: Boolean): Theme {
+        /** key: landscape, portrait, ayahLandscape, ayahPortrait */
+        fun load(context: Context, key: String): Theme {
             val def = JSONObject(ThemeStore.assetJson(context))
             val user = try {
                 JSONObject(ThemeStore.currentJson(context))
             } catch (e: Exception) {
                 def
             }
-            return Theme(user, def, portrait)
+            return Theme(user, def, key)
         }
     }
 }

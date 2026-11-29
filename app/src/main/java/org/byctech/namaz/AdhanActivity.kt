@@ -91,6 +91,7 @@ class AdhanActivity : Activity() {
                 type = "audio/*"
             }
             try {
+                Kiosk.unpinForPicker(this)
                 startActivityForResult(pick, REQ_SOUND)
             } catch (e: Exception) {
                 Toast.makeText(this, "Dosya seçici açılamadı", Toast.LENGTH_SHORT).show()

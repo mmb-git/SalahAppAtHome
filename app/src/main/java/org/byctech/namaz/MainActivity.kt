@@ -1,10 +1,12 @@
 package org.byctech.namaz
 
-import android.app.Activity
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -22,10 +24,15 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.text.style.StyleSpan
+import android.graphics.Typeface
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -50,8 +57,7 @@ class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var settings: AppSettings
     private lateinit var repo: PrayerRepository
-    private lateinit var theme: Theme
-    private var design: DesignLayout? = null
+    private var built = false
     private var loadedVersion = 0
 
     private var days: Map<LocalDate, DayTimes> = emptyMap()
@@ -60,20 +66,52 @@ class MainActivity : Activity() {
     private var loading = false
     private var statusText = ""
 
-    // Ekrandaki öğeler (her türden birden fazla olabilir)
-    private val scalers = ArrayList<(Float) -> Unit>()
-    private val clocks = ArrayList<Pair<TextView, JSONObject>>()
+    // Ekrandaki öğeler (her türden birden fazla olabilir, iki sayfada da)
+    private val clocks = ArrayList<Triple<TextView, JSONObject, DesignLayout>>()
     private val dateViews = ArrayList<TextView>()
     private val hijriViews = ArrayList<TextView>()
     private val nextLabelViews = ArrayList<TextView>()
     private val countdownViews = ArrayList<TextView>()
     private val statusViews = ArrayList<TextView>()
     private val prayerLists = ArrayList<PrayerListView>()
+    private val ayahArViews = ArrayList<TextView>()
+    private val ayahTrViews = ArrayList<TextView>()
+    private val ayahRefViews = ArrayList<TextView>()
+
+    // ---------- Slayt ----------
+    private var prayerPage: View? = null
+    private var ayahPage: View? = null
+    private var imagePage: ImageView? = null
+    private var slides = JSONObject(SlideStore.DEFAULT)
+    private var ayahList = JSONArray()
+    private var slideItems = ArrayList<String>() // resim dosya adı ya da "@ayah"
+    private var slideIdx = 0
+    private var showingSlide = false
+    private var pageUntil = 0L
+
+    // ---------- Takvim, not, gece ----------
+    private val calendarViews = ArrayList<CalendarGridView>()
+    private val eventViews = ArrayList<Pair<TextView, JSONObject>>()
+    private var lastCalAttempt = 0L
+    private var calLoading = false
+    private var lastMinute = -1L
+    private var settingsOpened = false
+    private var dimOverlay: View? = null
+    private var dimmed = false
+    private var wakeUntil = 0L
 
     private val tick = object : Runnable {
         override fun run() {
             render()
+            updateNight()
+            if (!dimmed) stepSlides()
             maybeReload()
+            maybeReloadCalendar()
+            val minute = System.currentTimeMillis() / 60_000L
+            if (minute != lastMinute) {
+                lastMinute = minute
+                updateCalendarViews()
+            }
             handler.postDelayed(this, 1000L - System.currentTimeMillis() % 1000L)
         }
     }
@@ -82,6 +120,7 @@ class MainActivity : Activity() {
     private var downX = 0f
     private var downY = 0f
     private val openSettings = Runnable {
+        settingsOpened = true
         startActivity(Intent(this, SettingsActivity::class.java))
     }
 
@@ -110,8 +149,8 @@ class MainActivity : Activity() {
         days = cached
 
         try {
-            theme = Theme.load(this, portrait)
-            setContentView(buildUi())
+            setContentView(buildRoot(portrait))
+            built = true
         } catch (e: Exception) {
             setContentView(TextView(this).apply {
                 text = "Tasarım okunamadı:\n${e.message}\n\nAyarlar için ekrana 2 saniye basılı tut."
@@ -123,10 +162,11 @@ class MainActivity : Activity() {
         }
 
         AdhanScheduler.schedule(this)
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED && !settings.hintShown) {
+        if (Build.VERSION.SDK_INT >= 33 && !settings.hintShown &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
-
         if (!settings.hintShown) {
             Toast.makeText(this, "Ayarlar için ekrana 2 saniye basılı tut", Toast.LENGTH_LONG).show()
             settings.hintShown = true
@@ -140,6 +180,9 @@ class MainActivity : Activity() {
             recreate()
             return
         }
+        Kiosk.apply(this)
+        settingsOpened = false
+        lastMinute = -1L
         handler.removeCallbacks(tick)
         handler.post(tick)
     }
@@ -163,11 +206,20 @@ class MainActivity : Activity() {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                settingsOpened = false
+                // Gece karartmasındaysa dokununca 1 dakika aydınlanır
+                if (dimmed) {
+                    wakeUntil = System.currentTimeMillis() + 60_000L
+                    updateNight()
+                    return true
+                }
                 // Ezan okunuyorsa dokununca durur
                 if (AdhanService.isPlaying) {
                     startService(Intent(this, AdhanService::class.java).setAction(AdhanService.ACTION_STOP))
                     return true
                 }
+                // Slayttayken dokununca namaz ekranına dön
+                if (showingSlide) showPrayer()
                 downX = ev.x
                 downY = ev.y
                 handler.removeCallbacks(openSettings)
@@ -182,23 +234,87 @@ class MainActivity : Activity() {
         return super.dispatchTouchEvent(ev)
     }
 
-    // ---------- Arayüzü temadan kur ----------
+    // ---------- Arayüz ----------
 
-    private fun buildUi(): DesignLayout {
-        val root = DesignLayout(this, theme.designW, theme.designH)
-        design = root
+    private fun buildRoot(portrait: Boolean): View {
+        val root = FrameLayout(this)
+        root.setBackgroundColor(Color.BLACK)
+        val prayerTheme = Theme.load(this, if (portrait) "portrait" else "landscape")
+        val prayer = buildPage(prayerTheme)
+        root.addView(prayer)
+        prayerPage = prayer
+
+        slides = SlideStore.load(this)
+        if (slides.optBoolean("enabled", true)) {
+            val imgs = slides.optJSONArray("images") ?: JSONArray()
+            for (i in 0 until imgs.length()) imgs.optJSONObject(i)?.optString("file")?.let {
+                if (it.isNotEmpty()) slideItems += it
+            }
+            if (slides.optBoolean("ayahEnabled", true)) {
+                ayahList = if (slides.optString("ayahMode", "auto") == "manual") {
+                    slides.optJSONArray("manual") ?: JSONArray()
+                } else {
+                    try {
+                        JSONArray(assets.open("ayetler.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+                    } catch (e: Exception) {
+                        JSONArray()
+                    }
+                }
+                if (ayahList.length() > 0) {
+                    // Ayeti resimlerin arasına serpiştir: resim, ayet, resim, ayet...
+                    val mixed = ArrayList<String>()
+                    if (slideItems.isEmpty()) mixed += AYAH
+                    for (img in slideItems) {
+                        mixed += img
+                        mixed += AYAH
+                    }
+                    slideItems = mixed
+                    val ayahTheme = Theme.load(this, if (portrait) "ayahPortrait" else "ayahLandscape")
+                    val page = buildPage(ayahTheme)
+                    page.visibility = View.INVISIBLE
+                    root.addView(page)
+                    ayahPage = page
+                }
+            }
+            if (slideItems.any { it != AYAH }) {
+                val iv = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setBackgroundColor(prayerTheme.color("@bg", Color.BLACK))
+                    visibility = View.GONE
+                }
+                root.addView(iv)
+                imagePage = iv
+            }
+        }
+        pageUntil = System.currentTimeMillis() + slides.optInt("prayerSec", 30) * 1000L
+
+        // Gece karartma katmanı (en üstte)
+        val overlay = View(this).apply {
+            setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+        }
+        root.addView(overlay)
+        dimOverlay = overlay
+        updateCalendarViews()
+        return root
+    }
+
+    /** Bir sayfayı (namaz ya da ayet) temadan kurar */
+    private fun buildPage(theme: Theme): DesignLayout {
+        val page = DesignLayout(this, theme.designW, theme.designH)
+        val scalers = ArrayList<(Float) -> Unit>()
         val bg = theme.background
-        root.setBackgroundColor(theme.color(bg.optString("color", "@bg"), Color.BLACK))
+        page.setBackgroundColor(theme.color(bg.optString("color", "@bg"), Color.BLACK))
 
         decodeDataUrl(bg.optString("image", ""))?.let { bmp ->
-            root.addView(ImageView(this).apply {
+            page.addView(ImageView(this).apply {
                 setImageBitmap(bmp)
                 scaleType = ImageView.ScaleType.CENTER_CROP
             })
         }
         val dim = bg.optDouble("dim", 0.0).toFloat().coerceIn(0f, 1f)
         if (dim > 0f) {
-            root.addView(View(this).apply { setBackgroundColor(Color.argb((dim * 255).toInt(), 0, 0, 0)) })
+            page.addView(View(this).apply { setBackgroundColor(Color.argb((dim * 255).toInt(), 0, 0, 0)) })
         }
         val motif = bg.optString("motif", "none")
         if (motif != "none") {
@@ -208,15 +324,15 @@ class MainActivity : Activity() {
                 bg.optDouble("motifOpacity", 0.08).toFloat()
             )
             scalers += { s -> mv.scale = s; mv.invalidate() }
-            root.addView(mv)
+            page.addView(mv)
         }
 
         for (i in 0 until theme.elements.length()) {
             val e = theme.elements.optJSONObject(i) ?: continue
             if (!e.optBoolean("visible", true)) continue
-            val view = createElement(e) ?: continue
+            val view = createElement(e, theme, page, scalers) ?: continue
             view.alpha = e.optDouble("opacity", 1.0).toFloat()
-            root.addView(
+            page.addView(
                 view,
                 DesignLayout.LP(
                     e.optDouble("x", 0.0).toFloat(), e.optDouble("y", 0.0).toFloat(),
@@ -225,24 +341,60 @@ class MainActivity : Activity() {
             )
         }
 
-        root.onScaleChanged = { s ->
-            root.post {
+        page.onScaleChanged = { s ->
+            page.post {
                 scalers.forEach { it(s) }
                 render()
             }
         }
-        return root
+        return page
     }
 
-    private fun createElement(e: JSONObject): View? = when (e.optString("type")) {
-        "clock" -> textView(e, "@text").also { clocks += it to e }
-        "city" -> textView(e, "@accent").also { it.text = e.optString("text", "").ifEmpty { settings.city } }
-        "date" -> textView(e, "@text").also { dateViews += it }
-        "hijri" -> textView(e, "@accent").also { hijriViews += it }
-        "nextLabel" -> textView(e, "@muted").also { nextLabelViews += it }
-        "countdown" -> textView(e, "@accent").also { countdownViews += it }
-        "status" -> textView(e, "@muted").also { statusViews += it }
-        "text" -> textView(e, "@text", multiLine = true).also { it.text = e.optString("text", "") }
+    private fun createElement(
+        e: JSONObject, theme: Theme, page: DesignLayout, scalers: ArrayList<(Float) -> Unit>
+    ): View? = when (e.optString("type")) {
+        "clock" -> textView(e, theme, scalers, "@text").also {
+            it.tag = theme.color(e.optString("secondsColor", "@muted"), Color.GRAY)
+            clocks += Triple(it, e, page)
+        }
+        "city" -> textView(e, theme, scalers, "@accent").also { it.text = e.optString("text", "").ifEmpty { settings.city } }
+        "date" -> textView(e, theme, scalers, "@text").also { dateViews += it }
+        "hijri" -> textView(e, theme, scalers, "@accent").also { hijriViews += it }
+        "nextLabel" -> textView(e, theme, scalers, "@muted").also { nextLabelViews += it }
+        "countdown" -> textView(e, theme, scalers, "@accent").also { countdownViews += it }
+        "status" -> textView(e, theme, scalers, "@muted").also { statusViews += it }
+        "text" -> textView(e, theme, scalers, "@text", multiLine = true).also { it.text = e.optString("text", "") }
+        "ayahArabic" -> textView(e, theme, scalers, "@text", multiLine = true, fit = true).also {
+            it.textDirection = View.TEXT_DIRECTION_RTL
+            ayahArViews += it
+        }
+        "ayahTurkish" -> textView(e, theme, scalers, "@text", multiLine = true, fit = true).also { ayahTrViews += it }
+        "ayahRef" -> textView(e, theme, scalers, "@accent").also { ayahRefViews += it }
+        "calendar" -> CalendarGridView(this, false).also { cv ->
+            cv.textColor = theme.color(e.optString("color", "@text"), Color.WHITE)
+            cv.accentColor = theme.color(e.optString("accentColor", "@accent"), Color.YELLOW)
+            cv.mutedColor = theme.color("@muted", Color.GRAY)
+            cv.typeface = Fonts.of(e.optString("font", "sans"), false)
+            val size = e.optDouble("size", 24.0).toFloat()
+            scalers += { s -> cv.baseSize = size * s }
+            cv.setOnClickListener { if (!settingsOpened) startActivity(Intent(this, CalendarActivity::class.java)) }
+            calendarViews += cv
+        }
+        "events" -> textView(e, theme, scalers, "@text", multiLine = true, fit = true).also { tv ->
+            tv.gravity = Gravity.TOP or when (e.optString("align", "left")) {
+                "center" -> Gravity.CENTER_HORIZONTAL
+                "right" -> Gravity.END
+                else -> Gravity.START
+            }
+            tv.setOnClickListener { if (!settingsOpened) startActivity(Intent(this, CalendarActivity::class.java)) }
+            eventViews += tv to e
+        }
+        "note" -> ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            val f = NoteActivity.noteFile(this@MainActivity)
+            if (f.exists()) BitmapFactory.decodeFile(f.path)?.let { setImageBitmap(it) }
+            setOnClickListener { if (!settingsOpened) startActivity(Intent(this@MainActivity, NoteActivity::class.java)) }
+        }
         "line" -> View(this).apply { setBackgroundColor(theme.color(e.optString("color", "@accent"), Color.WHITE)) }
         "icon" -> decodeDataUrl(e.optString("png", ""))?.let { bmp ->
             ImageView(this).apply {
@@ -257,7 +409,11 @@ class MainActivity : Activity() {
         else -> null
     }
 
-    private fun textView(e: JSONObject, defColor: String, multiLine: Boolean = false): TextView {
+    /** fit = true: uzun yazı kutuya sığsın diye küçülür (ayetler için) */
+    private fun textView(
+        e: JSONObject, theme: Theme, scalers: ArrayList<(Float) -> Unit>, defColor: String,
+        multiLine: Boolean = false, fit: Boolean = false
+    ): TextView {
         val tv = TextView(this)
         tv.setTextColor(theme.color(e.optString("color", defColor), Color.WHITE))
         tv.typeface = Fonts.of(e.optString("font", "sans"), e.optBoolean("bold", false))
@@ -273,32 +429,244 @@ class MainActivity : Activity() {
             tv.ellipsize = TextUtils.TruncateAt.END
         }
         val size = e.optDouble("size", 30.0).toFloat()
-        scalers += { s -> tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * s) }
+        scalers += { s ->
+            val max = (size * s).roundToInt().coerceAtLeast(2)
+            if (fit) {
+                tv.setAutoSizeTextTypeUniformWithConfiguration(
+                    minOf((10 * s).roundToInt().coerceAtLeast(1), max - 1), max, 1, TypedValue.COMPLEX_UNIT_PX
+                )
+            } else {
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * s)
+            }
+        }
         return tv
     }
 
-    private fun clockText(now: LocalDateTime, e: JSONObject): CharSequence {
+    private fun clockText(now: LocalDateTime, e: JSONObject, page: DesignLayout, secColor: Int): CharSequence {
         val sb = SpannableStringBuilder(now.format(clockFmt))
         val secSize = e.optDouble("secondsSize", 0.0).toFloat()
         if (secSize > 0f) {
             val start = sb.length
             sb.append(" ").append(now.format(secFmt))
-            val px = (secSize * (design?.scale ?: 1f)).roundToInt().coerceAtLeast(1)
+            val px = (secSize * page.scale.coerceAtLeast(0.01f)).roundToInt().coerceAtLeast(1)
             sb.setSpan(AbsoluteSizeSpan(px), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            sb.setSpan(
-                ForegroundColorSpan(theme.color(e.optString("secondsColor", "@muted"), Color.GRAY)),
-                start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
+            sb.setSpan(ForegroundColorSpan(secColor), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         return sb
+    }
+
+    // ---------- Slayt gösterisi ----------
+
+    /** Vakte yakınsa ya da ezan okunuyorsa namaz ekranı sabit kalır */
+    private fun locked(): Boolean {
+        if (AdhanService.isPlaying) return true
+        val now = LocalDateTime.now(zone)
+        val before = slides.optInt("lockBefore", 15).toLong()
+        val after = slides.optInt("lockAfter", 10).toLong()
+        for (d in listOf(now.toLocalDate(), now.toLocalDate().plusDays(1))) {
+            val day = days[d] ?: continue
+            for ((i, t) in day.times.withIndex()) {
+                if (i == 1) continue // Güneş
+                val at = d.atTime(t)
+                val mins = Duration.between(now, at).toMinutes()
+                if (now.isBefore(at) && mins < before) return true
+                if (!now.isBefore(at) && Duration.between(at, now).toMinutes() < after) return true
+            }
+        }
+        return false
+    }
+
+    // ---------- Takvim ----------
+
+    private fun maybeReloadCalendar() {
+        val url = settings.calendarUrl
+        if (url.isBlank() || calLoading) return
+        val now = System.currentTimeMillis()
+        if (now - lastCalAttempt < 30 * 60_000L) return
+        lastCalAttempt = now
+        calLoading = true
+        executor.execute {
+            try {
+                CalendarStore.fetch(this, url)
+            } catch (e: Exception) {
+                // İnternet yoksa kayıtlı takvim kullanılır
+            }
+            runOnUiThread {
+                calLoading = false
+                updateCalendarViews()
+            }
+        }
+    }
+
+    private fun updateCalendarViews() {
+        if (calendarViews.isEmpty() && eventViews.isEmpty()) return
+        val today = LocalDate.now(zone)
+        if (calendarViews.isNotEmpty()) {
+            val ym = YearMonth.from(today)
+            val evs = CalendarStore.events(this, ym.atDay(1).minusDays(7), ym.atEndOfMonth().plusDays(8))
+            calendarViews.forEach {
+                it.month = ym
+                it.events = evs
+            }
+        }
+        if (eventViews.isEmpty()) return
+        val now = LocalDateTime.now(zone)
+        val tf = DateTimeFormatter.ofPattern("HH:mm")
+        val df = DateTimeFormatter.ofPattern("d MMM EEE", tr)
+        for ((tv, e) in eventViews) {
+            val days = e.optInt("days", 7).coerceIn(1, 60)
+            val max = e.optInt("maxItems", 5).coerceIn(1, 30)
+            val accent = theme0Color(e.optString("accentColor", "@accent"))
+            val list = CalendarStore.events(this, today, today.plusDays(days.toLong()))
+                .filter { ev -> if (ev.allDay) ev.end.toLocalDate() > today else (if (ev.end > ev.start) ev.end else ev.start) > now }
+                .take(max)
+            val sb = SpannableStringBuilder()
+            if (list.isEmpty()) sb.append("Yaklaşan etkinlik yok")
+            for (ev in list) {
+                val d = ev.start.toLocalDate()
+                val dayLabel = when {
+                    !d.isAfter(today) -> "Bugün"
+                    d == today.plusDays(1) -> "Yarın"
+                    else -> d.format(df)
+                }
+                val time = if (ev.allDay) "" else " " + ev.start.format(tf)
+                val soon = !ev.allDay && !ev.start.isAfter(now.plusMinutes(15)) && (if (ev.end > ev.start) ev.end else ev.start.plusMinutes(1)) > now
+                if (sb.isNotEmpty()) sb.append("
+")
+                val st = sb.length
+                sb.append(dayLabel).append(time)
+                sb.setSpan(ForegroundColorSpan(accent), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                val ts = sb.length
+                sb.append("  ").append(ev.title)
+                if (soon) {
+                    sb.setSpan(ForegroundColorSpan(accent), ts, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(StyleSpan(Typeface.BOLD), ts, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+            tv.text = sb
+        }
+    }
+
+    private var paletteCache: Theme? = null
+    private fun theme0Color(v: String): Int {
+        val t = paletteCache ?: Theme.load(this, "landscape").also { paletteCache = it }
+        return t.color(v, Color.YELLOW)
+    }
+
+    // ---------- Gece karartma ----------
+
+    private fun inNight(): Boolean {
+        if (!settings.nightEnabled) return false
+        val now = LocalDateTime.now(zone)
+        val today = now.toLocalDate()
+        for (d in listOf(today.minusDays(1), today)) {
+            val isha = days[d]?.times?.getOrNull(5) ?: continue
+            val imsak = days[d.plusDays(1)]?.times?.getOrNull(0) ?: continue
+            val start = d.atTime(isha).plusMinutes(settings.nightAfterIsha.toLong())
+            val end = d.plusDays(1).atTime(imsak).minusMinutes(settings.nightBeforeImsak.toLong())
+            if (end.isAfter(start) && !now.isBefore(start) && now.isBefore(end)) return true
+        }
+        return false
+    }
+
+    private fun updateNight() {
+        val want = built && inNight() && System.currentTimeMillis() > wakeUntil && !AdhanService.isPlaying
+        if (want == dimmed) return
+        dimmed = want
+        val lp = window.attributes
+        if (want) {
+            if (showingSlide) showPrayer()
+            val level = settings.nightLevel.coerceIn(1, 100) / 100f
+            lp.screenBrightness = 0.01f
+            dimOverlay?.alpha = ((1f - level) * 0.92f).coerceIn(0f, 0.95f)
+            dimOverlay?.visibility = View.VISIBLE
+        } else {
+            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            dimOverlay?.visibility = View.GONE
+        }
+        window.attributes = lp
+    }
+
+    private fun stepSlides() {
+        if (!built || slideItems.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (locked()) {
+            if (showingSlide) showPrayer()
+            return
+        }
+        if (now < pageUntil) return
+        if (showingSlide) showPrayer() else showNextSlide()
+    }
+
+    private fun showPrayer() {
+        showingSlide = false
+        imagePage?.visibility = View.GONE
+        imagePage?.setImageDrawable(null)
+        ayahPage?.visibility = View.INVISIBLE
+        prayerPage?.let { fadeIn(it) }
+        pageUntil = System.currentTimeMillis() + slides.optInt("prayerSec", 30).coerceAtLeast(5) * 1000L
+    }
+
+    private fun showNextSlide() {
+        if (slideItems.isEmpty()) return
+        val item = slideItems[slideIdx % slideItems.size]
+        slideIdx++
+        val target: View? = if (item == AYAH) {
+            setAyah()
+            ayahPage
+        } else {
+            val f = File(SlideStore.dir(this), item)
+            val bmp = try {
+                BitmapFactory.decodeFile(f.path)
+            } catch (e: Throwable) {
+                null
+            }
+            if (bmp == null) {
+                null
+            } else {
+                imagePage?.setImageBitmap(bmp)
+                imagePage
+            }
+        }
+        if (target == null) {
+            pageUntil = 0L // bu öğe açılamadı, sıradakine geç
+            return
+        }
+        showingSlide = true
+        prayerPage?.visibility = View.INVISIBLE
+        if (target !== ayahPage) ayahPage?.visibility = View.INVISIBLE
+        if (target !== imagePage) imagePage?.visibility = View.GONE
+        fadeIn(target)
+        pageUntil = System.currentTimeMillis() + slides.optInt("slideSec", 15).coerceAtLeast(3) * 1000L
+    }
+
+    /** Sıradaki ayeti yazar. Sıra uygulama kapansa da kaldığı yerden devam eder. */
+    private fun setAyah() {
+        if (ayahList.length() == 0) return
+        val p = getSharedPreferences("slides_state", MODE_PRIVATE)
+        val idx = p.getInt("ayah_idx", 0)
+        val a = ayahList.optJSONObject(idx % ayahList.length()) ?: return
+        p.edit().putInt("ayah_idx", idx + 1).apply()
+        ayahArViews.forEach { it.text = a.optString("ar") }
+        ayahTrViews.forEach { it.text = a.optString("tr") }
+        ayahRefViews.forEach { it.text = a.optString("ref") }
+    }
+
+    private fun fadeIn(v: View) {
+        v.alpha = 0f
+        v.visibility = View.VISIBLE
+        v.animate().alpha(1f).setDuration(600).start()
     }
 
     // ---------- Her saniye ----------
 
     private fun render() {
-        if (design == null) return
+        if (!built) return
         val now = LocalDateTime.now(zone)
-        for ((tv, e) in clocks) tv.text = clockText(now, e)
+        for ((tv, e, page) in clocks) {
+            val secColor = (tv.tag as? Int) ?: Color.GRAY
+            tv.text = clockText(now, e, page, secColor)
+        }
         dateViews.forEach { it.text = now.format(dateFmt) }
         statusViews.forEach { it.text = statusText }
 
@@ -395,5 +763,9 @@ class MainActivity : Activity() {
                     View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 )
         }
+    }
+
+    companion object {
+        private const val AYAH = "@ayah"
     }
 }

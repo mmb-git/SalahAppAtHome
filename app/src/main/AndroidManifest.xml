@@ -27,6 +27,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Kiosk: tabletin ana ekran uygulaması olarak seçilebilir -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- Ayarlar ve tasarım ekranı (ana ekrana 2 sn basılı tutunca açılır) -->
@@ -36,6 +42,17 @@
             android:theme="@android:style/Theme.Material.NoActionBar"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".CalendarActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+
+        <activity
+            android:name=".NoteActivity"
+            android:exported="false"
+            android:screenOrientation="locked"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
 
         <!-- Ezan ekranı: her vakit için AÇIK / KAPALI -->
         <activity
