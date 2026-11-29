@@ -37,7 +37,14 @@ jobs:
       - name: APK derle
         env:
           BYCTECH_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Derleme hatalarını göster
+        if: failure()
+        run: |
+          grep -E "^e: |error:|What went wrong" -A3 build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
 
       - name: APK adını düzenle
         run: cp app/build/outputs/apk/release/app-release.apk "namaz-ekrani-0.5.${{ github.run_number }}.apk"

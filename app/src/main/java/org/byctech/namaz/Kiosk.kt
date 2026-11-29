@@ -12,7 +12,7 @@ object Kiosk {
     }
 
     /** Ayar açıksa sabitler, kapalıysa sabitlemeyi kaldırır */
-    fun apply(a: Activity) {
+    fun sync(a: Activity) {
         val want = AppSettings(a).kioskPin
         try {
             if (want && !isPinned(a)) a.startLockTask()

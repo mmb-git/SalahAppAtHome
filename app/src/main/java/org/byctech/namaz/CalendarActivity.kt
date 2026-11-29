@@ -20,7 +20,7 @@ class CalendarActivity : Activity() {
 
     private val tr = Locale.forLanguageTag("tr-TR")
     private lateinit var grid: CalendarGridView
-    private lateinit var title: TextView
+    private lateinit var titleView: TextView
     private lateinit var detail: TextView
     private var month = YearMonth.now()
     private var cBg = Color.BLACK
@@ -51,13 +51,13 @@ class CalendarActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         bar.addView(button("◀") { setMonth(month.minusMonths(1)) })
-        title = TextView(this).apply {
+        titleView = TextView(this).apply {
             textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(cAccent)
             gravity = Gravity.CENTER
         }
-        bar.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(titleView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(button("▶") { setMonth(month.plusMonths(1)) })
         bar.addView(button("Bugün") { setMonth(YearMonth.now()); select(LocalDate.now()) })
         bar.addView(button("✖") { finish() })
@@ -69,7 +69,7 @@ class CalendarActivity : Activity() {
             mutedColor = cMuted
             baseSize = 16 * density
             onDayClick = { d ->
-                if (YearMonth.from(d) != month) setMonth(YearMonth.from(d))
+                if (YearMonth.from(d) != this@CalendarActivity.month) setMonth(YearMonth.from(d))
                 select(d)
             }
         }
@@ -108,7 +108,7 @@ class CalendarActivity : Activity() {
 
     private fun setMonth(m: YearMonth) {
         month = m
-        title.text = m.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", tr)).replaceFirstChar { it.uppercase(tr) }
+        titleView.text = m.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", tr)).replaceFirstChar { it.uppercase(tr) }
         grid.month = m
         val from = m.atDay(1).minusDays(7)
         grid.events = CalendarStore.events(this, from, m.atEndOfMonth().plusDays(8))

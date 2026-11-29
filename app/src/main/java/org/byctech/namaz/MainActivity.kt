@@ -180,7 +180,7 @@ class MainActivity : Activity() {
             recreate()
             return
         }
-        Kiosk.apply(this)
+        Kiosk.sync(this)
         settingsOpened = false
         lastMinute = -1L
         handler.removeCallbacks(tick)
