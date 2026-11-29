@@ -1,6 +1,9 @@
 package org.byctech.namaz
 
 import android.app.Activity
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -13,12 +16,14 @@ import android.text.style.AbsoluteSizeSpan
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONObject
 import java.time.Duration
 import java.time.LocalDate
@@ -28,11 +33,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
 
-    private val zone: ZoneId = ZoneId.of(Config.TIMEZONE)
+    private val zone: ZoneId = ZoneId.systemDefault()
     private val tr: Locale = Locale.forLanguageTag("tr-TR")
     private val clockFmt = DateTimeFormatter.ofPattern("HH:mm")
     private val secFmt = DateTimeFormatter.ofPattern("ss")
@@ -41,9 +47,11 @@ class MainActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
+    private lateinit var settings: AppSettings
     private lateinit var repo: PrayerRepository
     private lateinit var theme: Theme
     private var design: DesignLayout? = null
+    private var loadedVersion = 0
 
     private var days: Map<LocalDate, DayTimes> = emptyMap()
     private var lastSuccessDate: LocalDate? = null
@@ -69,10 +77,29 @@ class MainActivity : Activity() {
         }
     }
 
+    // Ekrana 2 saniye basılı tutunca ayarlar açılır
+    private var downX = 0f
+    private var downY = 0f
+    private val openSettings = Runnable {
+        startActivity(Intent(this, SettingsActivity::class.java))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        repo = PrayerRepository(this)
+
+        // Tablet yatay, telefon dikey
+        val isTablet = resources.configuration.smallestScreenWidthDp >= 600
+        requestedOrientation = if (isTablet) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        }
+        val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+
+        settings = AppSettings(this)
+        loadedVersion = settings.version
+        repo = PrayerRepository(this, settings)
 
         // Önce kayıtlı vakitleri göster, internetten sonra yenilenir
         val thisMonth = YearMonth.now(zone)
@@ -82,21 +109,31 @@ class MainActivity : Activity() {
         days = cached
 
         try {
-            theme = Theme.load(this)
+            theme = Theme.load(this, portrait)
             setContentView(buildUi())
         } catch (e: Exception) {
             setContentView(TextView(this).apply {
-                text = "tema.json okunamadı:\n${e.message}"
+                text = "Tasarım okunamadı:\n${e.message}\n\nAyarlar için ekrana 2 saniye basılı tut."
                 textSize = 24f
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
                 setBackgroundColor(Color.BLACK)
             })
         }
+
+        if (!settings.hintShown) {
+            Toast.makeText(this, "Ayarlar için ekrana 2 saniye basılı tut", Toast.LENGTH_LONG).show()
+            settings.hintShown = true
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        // Ayarlar ya da tasarım değiştiyse ekranı baştan kur
+        if (AppSettings(this).version != loadedVersion) {
+            recreate()
+            return
+        }
         handler.removeCallbacks(tick)
         handler.post(tick)
     }
@@ -104,6 +141,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(openSettings)
     }
 
     override fun onDestroy() {
@@ -116,7 +154,24 @@ class MainActivity : Activity() {
         if (hasFocus) hideSystemBars()
     }
 
-    // ---------- Arayüzü tema.json'dan kur ----------
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = ev.x
+                downY = ev.y
+                handler.removeCallbacks(openSettings)
+                handler.postDelayed(openSettings, 2000)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (abs(ev.x - downX) > 40 || abs(ev.y - downY) > 40) handler.removeCallbacks(openSettings)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN ->
+                handler.removeCallbacks(openSettings)
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    // ---------- Arayüzü temadan kur ----------
 
     private fun buildUi(): DesignLayout {
         val root = DesignLayout(this, theme.designW, theme.designH)
@@ -170,7 +225,7 @@ class MainActivity : Activity() {
 
     private fun createElement(e: JSONObject): View? = when (e.optString("type")) {
         "clock" -> textView(e, "@text").also { clocks += it to e }
-        "city" -> textView(e, "@accent").also { it.text = e.optString("text", "").ifEmpty { Config.CITY_NAME } }
+        "city" -> textView(e, "@accent").also { it.text = e.optString("text", "").ifEmpty { settings.city } }
         "date" -> textView(e, "@text").also { dateViews += it }
         "hijri" -> textView(e, "@accent").also { hijriViews += it }
         "nextLabel" -> textView(e, "@muted").also { nextLabelViews += it }

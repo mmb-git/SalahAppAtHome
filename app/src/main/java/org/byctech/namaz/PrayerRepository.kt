@@ -8,6 +8,7 @@ import java.net.URL
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /** Bir günün vakitleri. times: İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı */
@@ -23,10 +24,14 @@ data class DayTimes(
  * Vakitleri Aladhan API'den aylık çeker ve cihaza kaydeder.
  * İnternet yoksa kayıtlı ay kullanılır.
  */
-class PrayerRepository(context: Context) {
+class PrayerRepository(context: Context, settings: AppSettings) {
 
     private val prefs = context.getSharedPreferences("prayer_cache", Context.MODE_PRIVATE)
     private val dateFmt = DateTimeFormatter.ofPattern("dd-MM-yyyy")
+    private val lat = settings.lat
+    private val lon = settings.lon
+    private val method = settings.method
+    private val offsets = settings.offsets
 
     fun cachedMonth(ym: YearMonth): Map<LocalDate, DayTimes>? {
         val body = prefs.getString(key(ym), null) ?: return null
@@ -41,8 +46,8 @@ class PrayerRepository(context: Context) {
     fun fetchMonth(ym: YearMonth): Map<LocalDate, DayTimes> {
         val url = URL(
             "https://api.aladhan.com/v1/calendar/${ym.year}/${ym.monthValue}" +
-                "?latitude=${Config.LATITUDE}&longitude=${Config.LONGITUDE}" +
-                "&method=${Config.METHOD}&timezonestring=${Config.TIMEZONE}"
+                "?latitude=$lat&longitude=$lon&method=$method" +
+                "&timezonestring=${ZoneId.systemDefault().id}"
         )
         val conn = url.openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000
@@ -58,7 +63,8 @@ class PrayerRepository(context: Context) {
         }
     }
 
-    private fun key(ym: YearMonth) = "month_$ym"
+    /** Konum ya da yöntem değişince eski kayıt kullanılmasın diye anahtarda var */
+    private fun key(ym: YearMonth) = "month_${ym}_${lat}_${lon}_$method"
 
     private fun parse(body: String): Map<LocalDate, DayTimes> {
         val data = JSONObject(body).getJSONArray("data")
@@ -70,7 +76,7 @@ class PrayerRepository(context: Context) {
             val date = LocalDate.parse(dateObj.getJSONObject("gregorian").getString("date"), dateFmt)
             val hijri = dateObj.getJSONObject("hijri")
             val times = KEYS.mapIndexed { idx, k ->
-                parseTime(timings.getString(k)).plusMinutes(Config.OFFSETS[idx].toLong())
+                parseTime(timings.getString(k)).plusMinutes(offsets[idx].toLong())
             }
             result[date] = DayTimes(
                 date = date,

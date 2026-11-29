@@ -1,19 +1,15 @@
 package org.byctech.namaz
 
-/** Bütün ayarlar burada. Değiştirince push et, yeni APK derlenir. */
+/** Varsayılan ayarlar. Uygulamadaki Ayarlar ekranından değiştirilebilir. */
 object Config {
     const val CITY_NAME = "Bochum"
     const val LATITUDE = 51.4818
     const val LONGITUDE = 7.2162
-    const val TIMEZONE = "Europe/Berlin"
 
     /** Aladhan hesaplama yöntemi. 13 = Diyanet İşleri Başkanlığı */
     const val METHOD = 13
 
-    /**
-     * Dakika düzeltmesi, sırasıyla: İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı.
-     * Diyanet takvimiyle 1-2 dk fark olursa buradan düzelt. Örnek: Öğle 1 dk geç -> 1
-     */
+    /** Dakika düzeltmesi: İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı */
     val OFFSETS = intArrayOf(0, 0, 0, 0, 0, 0)
 }
 

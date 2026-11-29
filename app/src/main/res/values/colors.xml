@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sadece uygulama logosunun renkleri. Ekran tasarımı tema.json'da. -->
+<resources>
+    <color name="ic_bg">#0B1712</color>
+    <color name="ic_gold">#D4AF37</color>
+</resources>

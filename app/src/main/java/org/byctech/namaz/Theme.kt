@@ -8,14 +8,44 @@ import android.graphics.Typeface
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
-/** Tasarım: assets/tema.json (Tasarım Editörü ile oluşturulur) */
-class Theme(root: JSONObject) {
-    val palette: JSONObject = root.optJSONObject("palette") ?: JSONObject()
-    val background: JSONObject = root.optJSONObject("background") ?: JSONObject()
-    val elements: JSONArray = root.optJSONArray("elements") ?: JSONArray()
-    val designW: Int = root.optJSONObject("screen")?.optInt("w", 1280) ?: 1280
-    val designH: Int = root.optJSONObject("screen")?.optInt("h", 800) ?: 800
+/** Tasarımın saklandığı yer: önce tablete kaydedilen, yoksa APK içindeki assets/tema.json */
+object ThemeStore {
+    private fun file(context: Context) = File(context.filesDir, "tema.json")
+
+    fun assetJson(context: Context): String =
+        context.assets.open("tema.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+
+    fun currentJson(context: Context): String {
+        val f = file(context)
+        return if (f.exists()) f.readText(Charsets.UTF_8) else assetJson(context)
+    }
+
+    fun save(context: Context, json: String) {
+        JSONObject(json) // geçersizse hata fırlatır, dosyaya yazılmaz
+        val tmp = File(context.filesDir, "tema.json.tmp")
+        tmp.writeText(json, Charsets.UTF_8)
+        tmp.renameTo(file(context))
+    }
+
+    fun reset(context: Context) {
+        file(context).delete()
+    }
+}
+
+/**
+ * Tema. Biçim:
+ * { palette, background, layouts: { landscape: {w,h,elements}, portrait: {w,h,elements} } }
+ * Eski biçim (köke "elements") yatay yerleşim sayılır.
+ */
+class Theme(user: JSONObject, def: JSONObject, portrait: Boolean) {
+    val palette: JSONObject = user.optJSONObject("palette") ?: def.optJSONObject("palette") ?: JSONObject()
+    val background: JSONObject = user.optJSONObject("background") ?: def.optJSONObject("background") ?: JSONObject()
+    private val layout: JSONObject = pick(user, portrait) ?: pick(def, portrait) ?: pick(def, !portrait) ?: JSONObject()
+    val elements: JSONArray = layout.optJSONArray("elements") ?: JSONArray()
+    val designW: Int = layout.optInt("w", if (portrait) 450 else 1280)
+    val designH: Int = layout.optInt("h", if (portrait) 900 else 800)
 
     /** "#RRGGBB" ya da "@accent" gibi tema rengi */
     fun color(value: String?, fallback: Int): Int {
@@ -29,9 +59,27 @@ class Theme(root: JSONObject) {
     }
 
     companion object {
-        fun load(context: Context): Theme {
-            val text = context.assets.open("tema.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            return Theme(JSONObject(text))
+        private fun pick(root: JSONObject, portrait: Boolean): JSONObject? {
+            val layouts = root.optJSONObject("layouts")
+            if (layouts != null) return layouts.optJSONObject(if (portrait) "portrait" else "landscape")
+            if (!portrait && root.has("elements")) {
+                val s = root.optJSONObject("screen")
+                return JSONObject()
+                    .put("w", s?.optInt("w", 1280) ?: 1280)
+                    .put("h", s?.optInt("h", 800) ?: 800)
+                    .put("elements", root.getJSONArray("elements"))
+            }
+            return null
+        }
+
+        fun load(context: Context, portrait: Boolean): Theme {
+            val def = JSONObject(ThemeStore.assetJson(context))
+            val user = try {
+                JSONObject(ThemeStore.currentJson(context))
+            } catch (e: Exception) {
+                def
+            }
+            return Theme(user, def, portrait)
         }
     }
 }

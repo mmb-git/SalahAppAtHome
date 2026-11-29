@@ -28,7 +28,7 @@
   .row2 { display: flex; gap: 4px; align-items: center; }
   .hint { font-size: 11px; color: #888; line-height: 1.4; }
   #frameWrap { position: relative; box-shadow: 0 0 0 10px #000, 0 0 0 12px #444; border-radius: 3px; }
-  #screen { width: 1280px; height: 800px; transform-origin: top left; position: absolute; left: 0; top: 0; overflow: hidden; user-select: none; }
+  #screen { touch-action: none; transform-origin: top left; position: absolute; left: 0; top: 0; overflow: hidden; user-select: none; }
   .layer { position: absolute; inset: 0; pointer-events: none; }
   .el { position: absolute; display: flex; align-items: center; overflow: hidden; cursor: move; line-height: 1.15; }
   .el.sel { outline: 2px dashed #3af; outline-offset: 0; overflow: visible; }
@@ -40,13 +40,46 @@
   .el svg, .el img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   .plist { width: 100%; height: 100%; display: flex; }
   .cell { flex: 1; display: flex; align-items: center; }
+  .modes { display: flex; gap: 4px; margin: 8px 0; }
+  .modes button { flex: 1; padding: 8px; }
+  .modes button.on { background: #D4AF37; color: #111; border-color: #D4AF37; font-weight: bold; }
+  body:not(.in-app) .app-only { display: none !important; }
+  body.in-app .web-only { display: none !important; }
+  .appbar { display: flex; gap: 4px; }
+  .appbar button { flex: 1; padding: 10px; font-size: 14px; }
+  .offs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .offs label { flex-direction: column; align-items: flex-start; margin: 0; font-size: 11px; }
+  .offs input { width: 100%; }
+  #cityRes button { display: block; width: 100%; text-align: left; }
+  @media (max-width: 900px) {
+    body { flex-direction: column; }
+    #stage { order: -1; flex: none; height: 46vh; padding: 10px; }
+    #panel { width: 100%; flex: 1; border-right: none; border-top: 1px solid #333; }
+    .el .handle { width: 28px; height: 28px; right: -14px; bottom: -14px; }
+  }
   #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #D4AF37; color: #111; padding: 8px 16px; border-radius: 6px; display: none; font-weight: bold; }
 </style>
 </head>
 <body>
 <div id="panel">
+  <div class="app-only appbar"><button class="main" onclick="appSave()">💾 Kaydet</button><button onclick="if(confirm('Değişiklikler kaydedilmeden çıkılsın mı?'))Android.close()">✖ Vazgeç</button></div>
   <h1>🎨 Byctech · Namaz Ekranı</h1>
+  <div class="modes"><button id="m_landscape" onclick="setMode('landscape')">🖥 Tablet (yatay)</button><button id="m_portrait" onclick="setMode('portrait')">📱 Telefon (dikey)</button></div>
   <div class="hint">Öğeleri fareyle sürükle, sağ alt köşedeki mavi kareden büyüt. Ok tuşları: 1 px (Shift: 10 px). Delete: sil. Ctrl+Z: geri al.</div>
+
+  <details class="app-only" id="appBox"><summary>Konum ve vakitler</summary>
+    <div class="hint" id="cityCur"></div>
+    <div class="row2"><input type="text" id="cityQ" placeholder="Şehir ara (ör. Dortmund)" style="flex:1"><button onclick="searchCity()">🔍 Ara</button></div>
+    <div id="cityRes"></div>
+    <label>Hesaplama yöntemi
+      <select id="method">
+        <option value="13">Diyanet (Türkiye)</option><option value="3">Müslüman Dünya Birliği</option>
+        <option value="2">ISNA (K. Amerika)</option><option value="4">Ümmü'l-Kura (Mekke)</option>
+        <option value="5">Mısır</option><option value="12">Fransa (UOIF)</option><option value="15">Moonsighting Committee</option>
+      </select></label>
+    <div class="hint">Dakika düzeltmesi (+ geç, − erken):</div>
+    <div class="offs" id="offs"></div>
+  </details>
 
   <details open id="selBox"><summary>Seçili öğe</summary><div id="props"><div class="hint">Ekranda bir öğeye tıkla.</div></div></details>
 
@@ -78,12 +111,12 @@
   </details>
 
   <details open><summary>Kaydet</summary>
-    <button class="main" onclick="exportTheme()">📦 tema.json indir</button>
+    <button class="main web-only" onclick="exportTheme()">📦 tema.json indir</button>
     <button onclick="document.getElementById('imp').click()">📂 tema.json aç</button>
     <input type="file" id="imp" accept=".json" style="display:none" onchange="importTheme(this)">
-    <button class="danger" onclick="if(confirm('Varsayılan tasarıma dönülsün mü?')){pushHist();T=clone(DEFAULT);sel=-1;changed(true)}">↺ Sıfırla</button>
+    <button class="danger" onclick="if(confirm('Varsayılan tasarıma dönülsün mü?')){pushHist();T=clone(DEFAULT);sel=-1;changed(true)}">↺ Varsayılan tasarım</button>
     <label><span>Izgaraya yapıştır (8 px)</span><input type="checkbox" id="snap" checked></label>
-    <div class="hint">İndirdiğin <b>tema.json</b>'u GitHub'da <b>app/src/main/assets/</b> klasörüne yükle (eskisinin üstüne). Yeni APK kendiliğinden derlenir.<br>Çalışman bu tarayıcıda otomatik saklanır.</div>
+    <div class="hint web-only">İndirdiğin <b>tema.json</b>'u GitHub'da <b>app/src/main/assets/</b> klasörüne yükle (eskisinin üstüne). Yeni APK kendiliğinden derlenir.<br>Çalışman bu tarayıcıda otomatik saklanır.</div>
   </details>
 </div>
 
@@ -91,7 +124,26 @@
 <div id="toast"></div>
 
 <script>
-const DEFAULT = {"version": 1, "screen": {"w": 1280, "h": 800}, "palette": {"bg": "#0B1712", "accent": "#D4AF37", "text": "#F2F2F2", "muted": "#9AA8A0", "rowText": "#F2F2F2", "rowNext": "#D4AF37", "rowCurrentBg": "#D4AF37", "rowCurrentText": "#0B1712"}, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.08}, "elements": [{"type": "city", "x": 40, "y": 140, "w": 620, "h": 40, "size": 28, "color": "@accent", "font": "sans", "bold": false, "align": "center", "text": ""}, {"type": "clock", "x": 40, "y": 185, "w": 620, "h": 150, "size": 120, "color": "@text", "font": "sans", "bold": true, "align": "center", "secondsSize": 40, "secondsColor": "@muted"}, {"type": "date", "x": 40, "y": 340, "w": 620, "h": 40, "size": 28, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "hijri", "x": 40, "y": 385, "w": 620, "h": 36, "size": 26, "color": "@accent", "font": "sans", "bold": false, "align": "center"}, {"type": "line", "x": 240, "y": 445, "w": 220, "h": 2, "color": "@accent"}, {"type": "nextLabel", "x": 40, "y": 470, "w": 620, "h": 36, "size": 26, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "countdown", "x": 40, "y": 510, "w": 620, "h": 95, "size": 72, "color": "@accent", "font": "mono", "bold": true, "align": "center"}, {"type": "status", "x": 40, "y": 615, "w": 620, "h": 28, "size": 18, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "prayers", "x": 690, "y": 24, "w": 566, "h": 752, "orientation": "vertical", "nameSize": 40, "timeSize": 46, "padding": 28, "gap": 8, "radius": 14, "font": "sans", "nameBold": false, "timeBold": true, "rowText": "@rowText", "nextText": "@rowNext", "currentBg": "@rowCurrentBg", "currentText": "@rowCurrentText"}]};
+const DEFAULT = {"version": 2, "palette": {"bg": "#0B1712", "accent": "#D4AF37", "text": "#F2F2F2", "muted": "#9AA8A0", "rowText": "#F2F2F2", "rowNext": "#D4AF37", "rowCurrentBg": "#D4AF37", "rowCurrentText": "#0B1712"}, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.08}, "layouts": {"landscape": {"w": 1280, "h": 800, "elements": [{"type": "city", "x": 40, "y": 140, "w": 620, "h": 40, "size": 28, "color": "@accent", "font": "sans", "bold": false, "align": "center", "text": ""}, {"type": "clock", "x": 40, "y": 185, "w": 620, "h": 150, "size": 120, "color": "@text", "font": "sans", "bold": true, "align": "center", "secondsSize": 40, "secondsColor": "@muted"}, {"type": "date", "x": 40, "y": 340, "w": 620, "h": 40, "size": 28, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "hijri", "x": 40, "y": 385, "w": 620, "h": 36, "size": 26, "color": "@accent", "font": "sans", "bold": false, "align": "center"}, {"type": "line", "x": 240, "y": 445, "w": 220, "h": 2, "color": "@accent"}, {"type": "nextLabel", "x": 40, "y": 470, "w": 620, "h": 36, "size": 26, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "countdown", "x": 40, "y": 510, "w": 620, "h": 95, "size": 72, "color": "@accent", "font": "mono", "bold": true, "align": "center"}, {"type": "status", "x": 40, "y": 615, "w": 620, "h": 28, "size": 18, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "prayers", "x": 690, "y": 24, "w": 566, "h": 752, "orientation": "vertical", "nameSize": 40, "timeSize": 46, "padding": 28, "gap": 8, "radius": 14, "font": "sans", "nameBold": false, "timeBold": true, "rowText": "@rowText", "nextText": "@rowNext", "currentBg": "@rowCurrentBg", "currentText": "@rowCurrentText"}]}, "portrait": {"w": 450, "h": 900, "elements": [{"type": "city", "x": 20, "y": 70, "w": 410, "h": 34, "size": 24, "color": "@accent", "text": "", "font": "sans", "bold": false, "align": "center"}, {"type": "clock", "x": 20, "y": 108, "w": 410, "h": 120, "size": 96, "color": "@text", "font": "sans", "bold": true, "align": "center", "secondsSize": 30, "secondsColor": "@muted"}, {"type": "date", "x": 20, "y": 232, "w": 410, "h": 32, "size": 22, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "hijri", "x": 20, "y": 268, "w": 410, "h": 30, "size": 21, "color": "@accent", "font": "sans", "bold": false, "align": "center"}, {"type": "line", "x": 125, "y": 318, "w": 200, "h": 2, "color": "@accent"}, {"type": "nextLabel", "x": 20, "y": 338, "w": 410, "h": 30, "size": 21, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "countdown", "x": 20, "y": 372, "w": 410, "h": 76, "size": 58, "color": "@accent", "font": "mono", "bold": true, "align": "center"}, {"type": "prayers", "x": 24, "y": 470, "w": 402, "h": 390, "orientation": "vertical", "nameSize": 30, "timeSize": 34, "padding": 22, "gap": 6, "radius": 12, "font": "sans", "nameBold": false, "timeBold": true, "rowText": "@rowText", "nextText": "@rowNext", "currentBg": "@rowCurrentBg", "currentText": "@rowCurrentText"}, {"type": "status", "x": 20, "y": 866, "w": 410, "h": 22, "size": 14, "color": "@muted", "font": "sans", "bold": false, "align": "center"}]}}};
+const IN_APP = typeof window.Android !== "undefined";
+let mode = "landscape";
+let SET = null; // uygulama ayarları (sadece uygulama içinde)
+function L() { return T.layouts[mode]; }
+function E() { return L().elements; }
+function migrate(t) {
+  if (!t || typeof t !== "object") return clone(DEFAULT);
+  let out;
+  if (t.layouts) out = t;
+  else out = { version: 2, palette: t.palette, background: t.background,
+    layouts: { landscape: { w: (t.screen && t.screen.w) || 1280, h: (t.screen && t.screen.h) || 800, elements: t.elements || [] } } };
+  out.version = 2;
+  out.palette = Object.assign(clone(DEFAULT.palette), out.palette || {});
+  out.background = Object.assign(clone(DEFAULT.background), out.background || {});
+  for (const m of ["landscape", "portrait"]) if (!out.layouts[m]) out.layouts[m] = clone(DEFAULT.layouts[m]);
+  for (const m of ["landscape", "portrait"]) for (const e of out.layouts[m].elements)
+    if (e.type === "icon") { if (!e.icon && !e.svg && e.png) e.src = e.png; delete e.png; }
+  return out;
+}
 const clone = o => JSON.parse(JSON.stringify(o));
 
 // ---------- İkon kütüphanesi (24x24) ----------
@@ -129,7 +181,7 @@ const ICONS = {
 // ---------- Öğe türleri ----------
 const TYPES = {
   clock:     { name: "Saat",           sample: () => now().hm, def: { w: 500, h: 140, size: 110, color: "@text", bold: true, font: "sans", align: "center", secondsSize: 36, secondsColor: "@muted" } },
-  city:      { name: "Şehir",          sample: e => e.text || "Bochum", def: { w: 400, h: 40, size: 28, color: "@accent", font: "sans", align: "center", text: "" } },
+  city:      { name: "Şehir",          sample: e => e.text || (SET && SET.city) || "Bochum", def: { w: 400, h: 40, size: 28, color: "@accent", font: "sans", align: "center", text: "" } },
   date:      { name: "Tarih",          sample: () => "1 Aralık 2026, Salı", def: { w: 500, h: 40, size: 28, color: "@text", font: "sans", align: "center" } },
   hijri:     { name: "Hicri tarih",    sample: () => "21 Cemaziyelahir 1448", def: { w: 500, h: 36, size: 26, color: "@accent", font: "sans", align: "center" } },
   nextLabel: { name: "Kalan süre yazısı", sample: () => "İkindi vaktine kalan", def: { w: 450, h: 36, size: 26, color: "@muted", font: "sans", align: "center" } },
@@ -153,16 +205,16 @@ const FONTS = { sans: "Düz", serif: "Tırnaklı", mono: "Sabit genişlik", cond
 const FONT_CSS = { sans: "Roboto, Arial, sans-serif", serif: "'Noto Serif', Georgia, serif", mono: "'Roboto Mono', monospace", condensed: "'Roboto Condensed', 'Arial Narrow', sans-serif", light: "Roboto, Arial, sans-serif" };
 
 // ---------- Durum ----------
-let T = loadLocal() || clone(DEFAULT);
+let T = IN_APP ? migrate(JSON.parse(Android.getTheme())) : migrate(loadLocal() || clone(DEFAULT));
 let sel = -1, scale = 1;
 const hist = [];
 const screen = document.getElementById("screen");
 
 function loadLocal() { try { return JSON.parse(localStorage.getItem("byctech-tema")); } catch (e) { return null; } }
 let saveTimer;
-function saveLocal() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem("byctech-tema", JSON.stringify(T)); } catch (e) { toast("Tarayıcı hafızası doldu, tema.json indirerek kaydet"); } }, 300); }
+function saveLocal() { if (IN_APP) return; clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem("byctech-tema", JSON.stringify(T)); } catch (e) { toast("Tarayıcı hafızası doldu, tema.json indirerek kaydet"); } }, 300); }
 function pushHist() { hist.push(JSON.stringify(T)); if (hist.length > 60) hist.shift(); }
-function undo() { if (!hist.length) return; T = JSON.parse(hist.pop()); if (sel >= T.elements.length) sel = -1; changed(true); }
+function undo() { if (!hist.length) return; T = JSON.parse(hist.pop()); if (sel >= E().length) sel = -1; changed(true); }
 function changed(props) { renderStage(); if (props) { renderProps(); renderSide(); } saveLocal(); }
 function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 2500); }
 
@@ -235,7 +287,7 @@ function renderStage() {
   if (b.image) html += `<div class="layer" style="background:url(${b.image}) center/cover"></div>`;
   if (b.dim > 0) html += `<div class="layer" style="background:rgba(0,0,0,${b.dim})"></div>`;
   if (b.motif && b.motif !== "none") html += `<div class="layer" style="background-image:${motifCss(b.motif, colorOf(b.motifColor))};opacity:${b.motifOpacity}"></div>`;
-  T.elements.forEach((e, i) => {
+  E().forEach((e, i) => {
     html += `<div class="el ${i === sel ? "sel" : ""} ${e.type === "text" ? "multi" : ""}" data-i="${i}" style="${elStyle(e)}">${elInner(e)}<div class="handle"></div></div>`;
   });
   screen.innerHTML = html;
@@ -245,7 +297,7 @@ function renderStage() {
 screen.addEventListener("pointerdown", ev => {
   const div = ev.target.closest(".el");
   if (!div) { selectEl(-1); return; }
-  const i = +div.dataset.i, e = T.elements[i];
+  const i = +div.dataset.i, e = E()[i];
   selectEl(i);
   const resize = ev.target.classList.contains("handle");
   const sx = ev.clientX, sy = ev.clientY, o = { x: e.x, y: e.y, w: e.w, h: e.h };
@@ -275,7 +327,7 @@ document.addEventListener("keydown", ev => {
   if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
   if ((ev.ctrlKey || ev.metaKey) && ev.key === "z") { undo(); ev.preventDefault(); return; }
   if (sel < 0) return;
-  const e = T.elements[sel], st = ev.shiftKey ? 10 : 1;
+  const e = E()[sel], st = ev.shiftKey ? 10 : 1;
   const mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[ev.key];
   if (mv) { pushHist(); e.x += mv[0]; e.y += mv[1]; changed(); updateXYWH(); ev.preventDefault(); }
   if (ev.key === "Delete" || ev.key === "Backspace") { delEl(); ev.preventDefault(); }
@@ -284,22 +336,23 @@ document.addEventListener("keydown", ev => {
 // ---------- Öğe işlemleri ----------
 function addEl(type, extra = {}) {
   pushHist();
-  const d = clone(TYPES[type].def);
-  const e = Object.assign({ type, x: Math.round((1280 - d.w) / 2), y: Math.round((800 - d.h) / 2) }, d, extra);
-  T.elements.push(e);
-  sel = T.elements.length - 1;
+  const d = Object.assign(clone(TYPES[type].def), extra);
+  if (d.w > L().w - 20) { const k = (L().w - 20) / d.w; d.w = Math.round(d.w * k); if (type === "icon" || type === "prayers") d.h = Math.round(d.h * k); }
+  const e = Object.assign({ type, x: Math.round((L().w - d.w) / 2), y: Math.round((L().h - d.h) / 2) }, d);
+  E().push(e);
+  sel = E().length - 1;
   changed(true);
 }
-function delEl() { if (sel < 0) return; pushHist(); T.elements.splice(sel, 1); sel = -1; changed(true); }
-function dupEl() { if (sel < 0) return; pushHist(); const e = clone(T.elements[sel]); e.x += 24; e.y += 24; T.elements.push(e); sel = T.elements.length - 1; changed(true); }
+function delEl() { if (sel < 0) return; pushHist(); E().splice(sel, 1); sel = -1; changed(true); }
+function dupEl() { if (sel < 0) return; pushHist(); const e = clone(E()[sel]); e.x += 24; e.y += 24; E().push(e); sel = E().length - 1; changed(true); }
 function order(dir) {
   if (sel < 0) return; pushHist();
-  const [e] = T.elements.splice(sel, 1);
-  sel = dir > 0 ? T.elements.length : 0;
-  T.elements.splice(sel, 0, e);
+  const [e] = E().splice(sel, 1);
+  sel = dir > 0 ? E().length : 0;
+  E().splice(sel, 0, e);
   changed(true);
 }
-function center(axis) { if (sel < 0) return; pushHist(); const e = T.elements[sel]; if (axis === "x") e.x = Math.round((1280 - e.w) / 2); else e.y = Math.round((800 - e.h) / 2); changed(true); }
+function center(axis) { if (sel < 0) return; pushHist(); const e = E()[sel]; if (axis === "x") e.x = Math.round((L().w - e.w) / 2); else e.y = Math.round((L().h - e.h) / 2); changed(true); }
 
 // ---------- Özellik paneli ----------
 const COLOR_KEYS = Object.keys(PALETTE_NAMES);
@@ -349,14 +402,14 @@ function rangeInput(obj, key, label) {
 
 function updateXYWH() {
   if (sel < 0) return;
-  const e = T.elements[sel];
+  const e = E()[sel];
   ["x", "y", "w", "h"].forEach(k => { const el = document.getElementById("pos_" + k); if (el) el.value = e[k]; });
 }
 
 function renderProps() {
   const p = document.getElementById("props");
   if (sel < 0) { p.innerHTML = '<div class="hint">Ekranda bir öğeye tıkla.</div>'; return; }
-  const e = T.elements[sel], t = e.type;
+  const e = E()[sel], t = e.type;
   let h = `<div style="font-weight:bold;margin:4px 0">${TYPES[t].name}${t === "icon" && e.icon ? " · " + ICONS[e.icon].name : ""}</div>`;
   h += `<div class="row2">` + ["x", "y", "w", "h"].map(k => `<span style="font-size:12px">${{ x: "X", y: "Y", w: "Gen.", h: "Yük." }[k]} <input type="number" id="pos_${k}" value="${e[k]}" style="width:58px"></span>`).join("") + `</div>`;
   setTimeout(() => ["x", "y", "w", "h"].forEach(k => { const pe = document.getElementById("pos_" + k); if (pe) pe.onchange = ev => { pushHist(); e[k] = +ev.target.value; changed(); }; }));
@@ -420,9 +473,9 @@ function loadImg(src) { return new Promise((res, rej) => { const i = new Image()
 async function uploadBg(input) {
   const f = input.files[0]; input.value = ""; if (!f) return;
   const img = await loadImg(await readFile(f));
-  const c = document.createElement("canvas"); c.width = 1280; c.height = 800;
-  const s = Math.max(1280 / img.width, 800 / img.height), w = img.width * s, h = img.height * s;
-  c.getContext("2d").drawImage(img, (1280 - w) / 2, (800 - h) / 2, w, h);
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
   pushHist(); T.background.image = c.toDataURL("image/jpeg", 0.85);
   if (!T.background.dim) T.background.dim = 0.3;
   changed(true); toast("Arka plan eklendi");
@@ -459,7 +512,8 @@ async function iconPng(e) {
 }
 async function buildExport() {
   const out = clone(T);
-  for (const e of out.elements) if (e.type === "icon") { e.png = await iconPng(e); delete e.src; }
+  for (const m of ["landscape", "portrait"]) for (const e of out.layouts[m].elements)
+    if (e.type === "icon") { e.png = await iconPng(e); delete e.src; }
   return out;
 }
 async function exportTheme() {
@@ -474,23 +528,71 @@ async function exportTheme() {
 async function importTheme(input) {
   const f = input.files[0]; input.value = ""; if (!f) return;
   try {
-    const t = JSON.parse(await readFile(f, true));
-    for (const e of t.elements || []) if (e.type === "icon") { if (!e.icon && !e.svg && e.png) e.src = e.png; delete e.png; }
-    pushHist(); T = Object.assign(clone(DEFAULT), t); sel = -1; changed(true); toast("Tema açıldı");
+    const t = migrate(JSON.parse(await readFile(f, true)));
+    pushHist(); T = t; sel = -1; changed(true); toast("Tema açıldı");
   } catch (err) { alert("Dosya okunamadı: " + err); }
 }
 
 // ---------- Ölçek ----------
 function fit() {
   const st = document.getElementById("stage"), wrap = document.getElementById("frameWrap");
-  scale = Math.min((st.clientWidth - 40) / 1280, (st.clientHeight - 40) / 800, 1);
+  const W = L().w, H = L().h;
+  screen.style.width = W + "px"; screen.style.height = H + "px";
+  scale = Math.min((st.clientWidth - 30) / W, (st.clientHeight - 30) / H, 1);
   screen.style.transform = `scale(${scale})`;
-  wrap.style.width = 1280 * scale + "px"; wrap.style.height = 800 * scale + "px";
+  wrap.style.width = W * scale + "px"; wrap.style.height = H * scale + "px";
+}
+function setMode(m) {
+  mode = m; sel = -1;
+  document.getElementById("m_landscape").classList.toggle("on", m === "landscape");
+  document.getElementById("m_portrait").classList.toggle("on", m === "portrait");
+  renderStage(); renderProps(); fit();
+}
+
+// ---------- Uygulama içi: ayarlar ve kaydet ----------
+function renderAppSettings() {
+  document.getElementById("cityCur").innerHTML = `Şu anki konum: <b>${SET.city}</b> (${(+SET.lat).toFixed(4)}, ${(+SET.lon).toFixed(4)})`;
+  const m = document.getElementById("method"); m.value = String(SET.method); m.onchange = () => SET.method = +m.value;
+  const names = ["İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı"];
+  document.getElementById("offs").innerHTML = names.map((n, i) => `<label>${n}<input type="number" min="-30" max="30" value="${SET.offsets[i] || 0}" data-i="${i}"></label>`).join("");
+  document.querySelectorAll("#offs input").forEach(inp => inp.onchange = () => SET.offsets[+inp.dataset.i] = +inp.value || 0);
+}
+function searchCity() {
+  const q = document.getElementById("cityQ").value.trim(); if (!q) return;
+  document.getElementById("cityRes").innerHTML = '<div class="hint">Aranıyor…</div>';
+  Android.geocode(q);
+}
+window.onGeocode = text => {
+  const r = JSON.parse(text), box = document.getElementById("cityRes");
+  if (!r.ok) { box.innerHTML = `<div class="hint">Bulunamadı: ${r.error}</div>`; return; }
+  if (!r.results.length) { box.innerHTML = '<div class="hint">Sonuç yok</div>'; return; }
+  window.__geo = r.results;
+  box.innerHTML = r.results.map((x, i) => `<button onclick="pickCity(${i})">📍 ${x.full}</button>`).join("");
+};
+function pickCity(i) {
+  const x = window.__geo[i];
+  SET.city = x.name; SET.lat = x.lat; SET.lon = x.lon;
+  document.getElementById("cityRes").innerHTML = "";
+  renderAppSettings(); renderStage(); toast("Konum: " + x.name);
+}
+async function appSave() {
+  try {
+    const out = await buildExport();
+    const res = Android.save(JSON.stringify(out), JSON.stringify(SET));
+    if (res !== "ok") alert("Kaydedilemedi: " + res);
+  } catch (err) { alert("Kaydedilemedi: " + err); }
 }
 setInterval(() => { const n = now(); screen.querySelectorAll(".hm").forEach(x => x.textContent = n.hm); screen.querySelectorAll(".ss").forEach(x => x.textContent = n.s);
-  T.elements.forEach((e, i) => { if (e.type === "clock" && !(e.secondsSize > 0)) { const d = screen.querySelector(`.el[data-i="${i}"] .txt`); if (d) d.textContent = n.hm; } }); }, 1000);
+  E().forEach((e, i) => { if (e.type === "clock" && !(e.secondsSize > 0)) { const d = screen.querySelector(`.el[data-i="${i}"] .txt`); if (d) d.textContent = n.hm; } }); }, 1000);
 window.onresize = fit;
-buildStatic(); renderSide(); renderStage(); renderProps(); fit();
+if (IN_APP) {
+  document.body.classList.add("in-app");
+  SET = JSON.parse(Android.getSettings());
+  if (!Array.isArray(SET.offsets) || SET.offsets.length !== 6) SET.offsets = [0, 0, 0, 0, 0, 0];
+  renderAppSettings();
+  try { if (JSON.parse(Android.getInfo()).portrait) mode = "portrait"; } catch (e) {}
+}
+buildStatic(); renderSide(); setMode(mode);
 </script>
 </body>
 </html>

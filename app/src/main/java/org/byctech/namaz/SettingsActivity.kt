@@ -1,0 +1,156 @@
+package org.byctech.namaz
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Ayarlar ve tasarım ekranı: assets/editor.html'i WebView içinde açar. */
+class SettingsActivity : Activity() {
+
+    private lateinit var web: WebView
+    private var pendingFiles: ValueCallback<Array<Uri>>? = null
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        web = WebView(this)
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.settings.allowFileAccess = true
+        web.addJavascriptInterface(Bridge(), "Android")
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView,
+                callback: ValueCallback<Array<Uri>>,
+                params: FileChooserParams
+            ): Boolean {
+                pendingFiles?.onReceiveValue(null)
+                pendingFiles = callback
+                val accept = params.acceptTypes.joinToString(",")
+                val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = if (accept.contains("image") && !accept.contains("svg")) "image/*" else "*/*"
+                }
+                return try {
+                    startActivityForResult(Intent.createChooser(intent, "Dosya seç"), REQ_FILE)
+                    true
+                } catch (e: ActivityNotFoundException) {
+                    pendingFiles = null
+                    false
+                }
+            }
+        }
+        setContentView(web)
+        web.loadUrl("file:///android_asset/editor.html")
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_FILE) {
+            pendingFiles?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+            pendingFiles = null
+        }
+    }
+
+    override fun onDestroy() {
+        web.destroy()
+        super.onDestroy()
+    }
+
+    /** editor.html içinden window.Android ile çağrılır */
+    inner class Bridge {
+        @JavascriptInterface
+        fun getTheme(): String = ThemeStore.currentJson(this@SettingsActivity)
+
+        @JavascriptInterface
+        fun getSettings(): String = AppSettings(this@SettingsActivity).toJson()
+
+        @JavascriptInterface
+        fun getInfo(): String = JSONObject()
+            .put("portrait", resources.configuration.smallestScreenWidthDp < 600)
+            .toString()
+
+        /** Başarılıysa "ok", değilse hata mesajı döner */
+        @JavascriptInterface
+        fun save(theme: String, settings: String): String {
+            return try {
+                ThemeStore.save(this@SettingsActivity, theme)
+                val s = AppSettings(this@SettingsActivity)
+                s.saveJson(settings)
+                s.bumpVersion()
+                runOnUiThread {
+                    Toast.makeText(this@SettingsActivity, "Kaydedildi", Toast.LENGTH_SHORT).show()
+                    finish()
+                }
+                "ok"
+            } catch (e: Exception) {
+                e.message ?: e.toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun resetTheme() {
+            ThemeStore.reset(this@SettingsActivity)
+            AppSettings(this@SettingsActivity).bumpVersion()
+        }
+
+        @JavascriptInterface
+        fun close() {
+            runOnUiThread { finish() }
+        }
+
+        /** Şehir arar, sonucu window.onGeocode(jsonText) ile geri verir */
+        @JavascriptInterface
+        fun geocode(query: String) {
+            Thread {
+                val result = try {
+                    val url = URL(
+                        "https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=tr&q=" +
+                            URLEncoder.encode(query, "UTF-8")
+                    )
+                    val conn = url.openConnection() as HttpURLConnection
+                    conn.setRequestProperty("User-Agent", "Byctech-NamazEkrani/0.3")
+                    conn.connectTimeout = 15_000
+                    conn.readTimeout = 15_000
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    conn.disconnect()
+                    val arr = JSONArray(body)
+                    val out = JSONArray()
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        val full = o.optString("display_name")
+                        out.put(
+                            JSONObject()
+                                .put("name", full.split(",").first().trim())
+                                .put("full", full)
+                                .put("lat", o.optString("lat").toDouble())
+                                .put("lon", o.optString("lon").toDouble())
+                        )
+                    }
+                    JSONObject().put("ok", true).put("results", out).toString()
+                } catch (e: Exception) {
+                    JSONObject().put("ok", false).put("error", e.message ?: e.toString()).toString()
+                }
+                web.post { web.evaluateJavascript("window.onGeocode(${JSONObject.quote(result)})", null) }
+            }.start()
+        }
+    }
+
+    companion object {
+        private const val REQ_FILE = 42
+    }
+}
