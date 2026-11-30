@@ -1,5 +1,7 @@
 # Byctech · Namaz Ekranı
 
+Byctech tarafından geliştirilmiştir.
+
 Duvardaki tablette (Vale V10L, Android 13) kiosk olarak çalışacak namaz ekranı.
 
 ## Özellikler (v0.5)
@@ -17,6 +19,9 @@ Duvardaki tablette (Vale V10L, Android 13) kiosk olarak çalışacak namaz ekran
 - **Gece karartma:** yatsıdan sonra imsaka kadar; dokununca 1 dk aydınlanır
 - **Kiosk:** ana ekran uygulaması olarak seçilebilir + isteğe bağlı ekran sabitleme
 - **Yedek:** her şeyi tek dosyaya dışa/içe aktarma
+- **Harita sayfası:** gidilen ülkeler dünya haritasında, üstlerinde yanıp sönen kırmızı nokta (Natural Earth, public domain)
+- **Serbest sayfa:** istediğin gibi tasarlanan boş sayfa
+- Yazı tipi: Amiri (SIL Open Font License) — Arapça ayetler için
 - Uygulama logosu (hilal, yıldız, kubbe)
 - **Tasarım tamamen `tema.json` ile**: öğelerin yeri/boyutu, renkler, yazı tipleri, ikonlar, arka plan resmi, motif
 

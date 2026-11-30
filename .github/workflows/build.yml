@@ -47,16 +47,16 @@ jobs:
           grep -E "^e: |error:|What went wrong" -A3 build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
 
       - name: APK adını düzenle
-        run: cp app/build/outputs/apk/release/app-release.apk "namaz-ekrani-0.5.${{ github.run_number }}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "namaz-ekrani-0.7.${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: namaz-ekrani-0.5.${{ github.run_number }}
+          name: namaz-ekrani-0.7.${{ github.run_number }}
           path: namaz-ekrani-*.apk
 
       - name: Release oluştur (APK'yı tabletten indirmek için)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.5.${{ github.run_number }}
-          name: Namaz Ekranı 0.5.${{ github.run_number }}
+          tag_name: v0.7.${{ github.run_number }}
+          name: Namaz Ekranı 0.7.${{ github.run_number }}
           files: namaz-ekrani-*.apk

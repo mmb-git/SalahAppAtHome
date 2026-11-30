@@ -89,7 +89,20 @@ class Theme(user: JSONObject, def: JSONObject, key: String) {
 }
 
 object Fonts {
+    private var amiri: Typeface? = null
+
+    /** Uygulama içindeki yazı tiplerini yükler (Amiri: Arapça / Kur'an yazısı) */
+    fun init(context: Context) {
+        if (amiri != null) return
+        amiri = try {
+            Typeface.createFromAsset(context.assets, "fonts/Amiri-Regular.ttf")
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private fun family(name: String): Typeface = when (name) {
+        "amiri" -> amiri ?: Typeface.SERIF
         "serif" -> Typeface.SERIF
         "mono" -> Typeface.MONOSPACE
         "condensed" -> Typeface.create("sans-serif-condensed", Typeface.NORMAL)

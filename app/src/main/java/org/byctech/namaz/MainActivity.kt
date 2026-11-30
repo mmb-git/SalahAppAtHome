@@ -87,6 +87,13 @@ class MainActivity : Activity() {
     private var slideItems = ArrayList<String>() // resim dosya adı ya da "@ayah"
     private var slideIdx = 0
     private var showingSlide = false
+    private val slideImages = ArrayList<String>()
+    private var ayahOnImage = false
+    private var ayahPhoto: ImageView? = null
+    private var photoIdx = 0
+    private var customPage: View? = null
+    private var mapPage: View? = null
+    private var lastItem = ""
     private var pageUntil = 0L
 
     // ---------- Takvim, not, gece ----------
@@ -138,6 +145,7 @@ class MainActivity : Activity() {
         val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
         settings = AppSettings(this)
+        Fonts.init(this)
         loadedVersion = settings.version
         repo = PrayerRepository(this, settings)
 
@@ -248,8 +256,12 @@ class MainActivity : Activity() {
         if (slides.optBoolean("enabled", true)) {
             val imgs = slides.optJSONArray("images") ?: JSONArray()
             for (i in 0 until imgs.length()) imgs.optJSONObject(i)?.optString("file")?.let {
-                if (it.isNotEmpty()) slideItems += it
+                if (it.isNotEmpty()) slideImages += it
             }
+            // "Ayet resmin üstünde" seçiliyse resimler ayrı gösterilmez, ayetin arka planı olur
+            ayahOnImage = slides.optString("ayahStyle", "separate") == "onImage" && slideImages.isNotEmpty() &&
+                slides.optBoolean("ayahEnabled", true)
+            if (!ayahOnImage) slideItems.addAll(slideImages)
             if (slides.optBoolean("ayahEnabled", true)) {
                 ayahList = if (slides.optString("ayahMode", "auto") == "manual") {
                     slides.optJSONArray("manual") ?: JSONArray()
@@ -270,13 +282,29 @@ class MainActivity : Activity() {
                     }
                     slideItems = mixed
                     val ayahTheme = Theme.load(this, if (portrait) "ayahPortrait" else "ayahLandscape")
-                    val page = buildPage(ayahTheme)
+                    val page = buildPage(ayahTheme, photoSlot = ayahOnImage)
                     page.visibility = View.INVISIBLE
                     root.addView(page)
                     ayahPage = page
                 }
             }
-            if (slideItems.any { it != AYAH }) {
+            // Harita sayfası
+            if (slides.optBoolean("mapEnabled", false)) {
+                val page = buildPage(Theme.load(this, if (portrait) "mapPortrait" else "mapLandscape"))
+                page.visibility = View.INVISIBLE
+                root.addView(page)
+                mapPage = page
+                slideItems += MAP
+            }
+            // Serbest sayfa
+            if (slides.optBoolean("customEnabled", false)) {
+                val page = buildPage(Theme.load(this, if (portrait) "customPortrait" else "customLandscape"))
+                page.visibility = View.INVISIBLE
+                root.addView(page)
+                customPage = page
+                slideItems += CUSTOM
+            }
+            if (slideItems.any { it != AYAH && it != CUSTOM && it != MAP }) {
                 val iv = ImageView(this).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setBackgroundColor(prayerTheme.color("@bg", Color.BLACK))
@@ -300,19 +328,27 @@ class MainActivity : Activity() {
     }
 
     /** Bir sayfayı (namaz ya da ayet) temadan kurar */
-    private fun buildPage(theme: Theme): DesignLayout {
+    /** photoSlot = true: arka planda slayt resimleri döner (ayet resmin üstünde) */
+    private fun buildPage(theme: Theme, photoSlot: Boolean = false): DesignLayout {
         val page = DesignLayout(this, theme.designW, theme.designH)
         val scalers = ArrayList<(Float) -> Unit>()
         val bg = theme.background
         page.setBackgroundColor(theme.color(bg.optString("color", "@bg"), Color.BLACK))
 
-        decodeDataUrl(bg.optString("image", ""))?.let { bmp ->
-            page.addView(ImageView(this).apply {
-                setImageBitmap(bmp)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-            })
+        if (photoSlot) {
+            val iv = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            page.addView(iv)
+            ayahPhoto = iv
+        } else {
+            decodeDataUrl(bg.optString("image", ""))?.let { bmp ->
+                page.addView(ImageView(this).apply {
+                    setImageBitmap(bmp)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                })
+            }
         }
-        val dim = bg.optDouble("dim", 0.0).toFloat().coerceIn(0f, 1f)
+        var dim = bg.optDouble("dim", 0.0).toFloat().coerceIn(0f, 1f)
+        if (photoSlot && dim < 0.35f) dim = 0.45f // yazı resmin üstünde okunsun
         if (dim > 0f) {
             page.addView(View(this).apply { setBackgroundColor(Color.argb((dim * 255).toInt(), 0, 0, 0)) })
         }
@@ -370,6 +406,14 @@ class MainActivity : Activity() {
         }
         "ayahTurkish" -> textView(e, theme, scalers, "@text", multiLine = true, fit = true).also { ayahTrViews += it }
         "ayahRef" -> textView(e, theme, scalers, "@accent").also { ayahRefViews += it }
+        "worldmap" -> {
+            val set = HashSet<String>()
+            val arr = SlideStore.load(this).optJSONArray("mapCountries")
+            if (arr != null) for (i in 0 until arr.length()) set += arr.optString(i)
+            WorldMapView(this, e, theme, set).also { mv ->
+                scalers += { s -> mv.scale = s; mv.invalidate() }
+            }
+        }
         "calendar" -> CalendarGridView(this, false).also { cv ->
             cv.textColor = theme.color(e.optString("color", "@text"), Color.WHITE)
             cv.accentColor = theme.color(e.optString("accentColor", "@accent"), Color.YELLOW)
@@ -396,10 +440,10 @@ class MainActivity : Activity() {
             setOnClickListener { if (!settingsOpened) startActivity(Intent(this@MainActivity, NoteActivity::class.java)) }
         }
         "line" -> View(this).apply { setBackgroundColor(theme.color(e.optString("color", "@accent"), Color.WHITE)) }
-        "icon" -> decodeDataUrl(e.optString("png", ""))?.let { bmp ->
+        "icon", "image" -> decodeDataUrl(e.optString("png", ""))?.let { bmp ->
             ImageView(this).apply {
                 setImageBitmap(bmp)
-                scaleType = ImageView.ScaleType.FIT_CENTER
+                scaleType = if (e.optString("fit") == "cover") ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
             }
         }
         "prayers" -> PrayerListView(this, e, theme).also { pv ->
@@ -594,7 +638,15 @@ class MainActivity : Activity() {
             return
         }
         if (now < pageUntil) return
-        if (showingSlide) showPrayer() else showNextSlide()
+        if (showingSlide) {
+            // "Arka arkaya" seçiliyse resimden sonra araya namaz ekranı girmeden ayet gelir
+            val chain = slides.optString("ayahStyle", "separate") == "chain" &&
+                lastItem != AYAH && lastItem != CUSTOM && lastItem != MAP &&
+                slideItems.isNotEmpty() && slideItems[slideIdx % slideItems.size] == AYAH
+            if (chain) showNextSlide() else showPrayer()
+        } else {
+            showNextSlide()
+        }
     }
 
     private fun showPrayer() {
@@ -602,6 +654,8 @@ class MainActivity : Activity() {
         imagePage?.visibility = View.GONE
         imagePage?.setImageDrawable(null)
         ayahPage?.visibility = View.INVISIBLE
+        customPage?.visibility = View.INVISIBLE
+        mapPage?.visibility = View.INVISIBLE
         prayerPage?.let { fadeIn(it) }
         pageUntil = System.currentTimeMillis() + slides.optInt("prayerSec", 30).coerceAtLeast(5) * 1000L
     }
@@ -610,8 +664,24 @@ class MainActivity : Activity() {
         if (slideItems.isEmpty()) return
         val item = slideItems[slideIdx % slideItems.size]
         slideIdx++
-        val target: View? = if (item == AYAH) {
+        lastItem = item
+        val target: View? = if (item == CUSTOM) {
+            customPage
+        } else if (item == MAP) {
+            mapPage
+        } else if (item == AYAH) {
             setAyah()
+            if (ayahOnImage && slideImages.isNotEmpty()) {
+                val f = File(SlideStore.dir(this), slideImages[photoIdx % slideImages.size])
+                photoIdx++
+                ayahPhoto?.setImageBitmap(
+                    try {
+                        BitmapFactory.decodeFile(f.path)
+                    } catch (e: Throwable) {
+                        null
+                    }
+                )
+            }
             ayahPage
         } else {
             val f = File(SlideStore.dir(this), item)
@@ -634,6 +704,8 @@ class MainActivity : Activity() {
         showingSlide = true
         prayerPage?.visibility = View.INVISIBLE
         if (target !== ayahPage) ayahPage?.visibility = View.INVISIBLE
+        if (target !== customPage) customPage?.visibility = View.INVISIBLE
+        if (target !== mapPage) mapPage?.visibility = View.INVISIBLE
         if (target !== imagePage) imagePage?.visibility = View.GONE
         fadeIn(target)
         pageUntil = System.currentTimeMillis() + slides.optInt("slideSec", 15).coerceAtLeast(3) * 1000L
@@ -766,5 +838,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val AYAH = "@ayah"
+        private const val CUSTOM = "@custom"
+        private const val MAP = "@map"
     }
 }

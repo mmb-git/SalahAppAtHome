@@ -43,6 +43,7 @@ class SettingsActivity : Activity() {
                 val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = if (accept.contains("image") && !accept.contains("svg")) "image/*" else "*/*"
+                    if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 }
                 return try {
                     Kiosk.unpinForPicker(this@SettingsActivity)
@@ -83,7 +84,14 @@ class SettingsActivity : Activity() {
             return
         }
         if (requestCode == REQ_FILE) {
-            pendingFiles?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+            // Çoklu seçim: dosyalar clipData içinde gelir
+            val clip = data?.clipData
+            val result: Array<Uri>? = if (resultCode == RESULT_OK && clip != null && clip.itemCount > 0) {
+                Array(clip.itemCount) { clip.getItemAt(it).uri }
+            } else {
+                WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+            }
+            pendingFiles?.onReceiveValue(result)
             pendingFiles = null
         }
     }
@@ -113,6 +121,11 @@ class SettingsActivity : Activity() {
 
         @JavascriptInterface
         fun getInfo(): String = JSONObject()
+            .put("version", try {
+                packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+            } catch (e: Exception) {
+                ""
+            })
             .put("portrait", resources.configuration.smallestScreenWidthDp < 600)
             .toString()
 

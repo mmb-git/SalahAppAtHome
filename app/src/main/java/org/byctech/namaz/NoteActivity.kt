@@ -54,7 +54,6 @@ class NoteActivity : Activity() {
         bar.addView(btn("🧽 Silgi") { board.eraser = true })
         bar.addView(btn("↶ Geri al") { board.undo() })
         bar.addView(btn("🗑 Temizle") { board.clearAll() })
-        bar.addView(btn("💾 Kaydet") { save() })
         bar.addView(btn("✖ Kapat") { finish() })
 
         val root = LinearLayout(this).apply {
@@ -73,12 +72,14 @@ class NoteActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    private fun save() {
+    /** Not her çıkışta kendiliğinden kaydedilir (Kapat, geri tuşu, ana ekran) */
+    override fun onPause() {
+        super.onPause()
+        if (!board.dirty) return
         try {
             board.save()
             AppSettings(this).bumpVersion()
             Toast.makeText(this, "Not kaydedildi", Toast.LENGTH_SHORT).show()
-            finish()
         } catch (e: Exception) {
             Toast.makeText(this, "Kaydedilemedi: ${e.message}", Toast.LENGTH_LONG).show()
         }
@@ -96,6 +97,8 @@ class DrawView(context: Context, private val file: File) : View(context) {
     var color = Color.WHITE
     var strokeW = 8f * context.resources.displayMetrics.density
     var eraser = false
+    var dirty = false
+        private set
 
     private var bmp: Bitmap? = null
     private var cv: Canvas? = null
@@ -143,6 +146,7 @@ class DrawView(context: Context, private val file: File) : View(context) {
         val c = cv ?: return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                dirty = true
                 pushUndo()
                 lastX = e.x
                 lastY = e.y
@@ -187,12 +191,14 @@ class DrawView(context: Context, private val file: File) : View(context) {
 
     fun undo() {
         val prev = undoStack.removeLastOrNull() ?: return
+        dirty = true
         bmp = prev
         cv = Canvas(prev)
         invalidate()
     }
 
     fun clearAll() {
+        dirty = true
         pushUndo()
         bmp?.eraseColor(Color.TRANSPARENT)
         invalidate()
@@ -202,6 +208,10 @@ class DrawView(context: Context, private val file: File) : View(context) {
         val b = bmp ?: return
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        tmp.renameTo(file)
+        if (!tmp.renameTo(file)) {
+            tmp.copyTo(file, overwrite = true)
+            tmp.delete()
+        }
+        dirty = false
     }
 }
