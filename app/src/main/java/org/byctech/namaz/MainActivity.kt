@@ -708,7 +708,14 @@ class MainActivity : Activity() {
         if (target !== mapPage) mapPage?.visibility = View.INVISIBLE
         if (target !== imagePage) imagePage?.visibility = View.GONE
         fadeIn(target)
-        pageUntil = System.currentTimeMillis() + slides.optInt("slideSec", 15).coerceAtLeast(3) * 1000L
+        val base = slides.optInt("slideSec", 15)
+        val sec = when (item) {
+            AYAH -> slides.optInt("ayahSec", base)
+            CUSTOM -> slides.optInt("customSec", base)
+            MAP -> slides.optInt("mapSec", base)
+            else -> slides.optInt("imageSec", base)
+        }
+        pageUntil = System.currentTimeMillis() + sec.coerceAtLeast(3) * 1000L
     }
 
     /** Sıradaki ayeti yazar. Sıra uygulama kapansa da kaldığı yerden devam eder. */

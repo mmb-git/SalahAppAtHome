@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
+import android.graphics.RectF
 import android.os.SystemClock
 import android.view.View
 import org.json.JSONObject
@@ -27,6 +28,11 @@ class WorldMapView(
     private val dot = theme.color(cfg.optString("dotColor", "#FF3B30"), Color.RED)
     private val dotSize = cfg.optDouble("dotSize", 9.0).toFloat()
     private val fillVisited = cfg.optBoolean("fillVisited", true)
+    private val zoomVisited = cfg.optBoolean("zoomVisited", true)
+    private val ocean = theme.color(cfg.optString("oceanColor", "#0E2438"), Color.rgb(14, 36, 56))
+    private val showGrid = cfg.optBoolean("grid", true)
+    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val oceanPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     var scale = 1f
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -39,10 +45,24 @@ class WorldMapView(
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0 || h <= 0 || countries.isEmpty()) return
-        val s = minOf(w / MAP_W, h / MAP_H)
-        val ox = (w - MAP_W * s) / 2
-        val oy = (h - MAP_H * s) / 2
+        // Görünen alan: tüm dünya ya da gidilen ülkeleri kapsayan bölge (yakınlaştırma)
+        val area = viewArea()
+        val s = maxOf(w / area.width(), h / area.height())
+        val ox = w / 2 - area.centerX() * s
+        val oy = h / 2 - area.centerY() * s
 
+        oceanPaint.color = ocean
+        canvas.drawRoundRect(0f, 0f, w, h, 18f * scale, 18f * scale, oceanPaint)
+        canvas.save()
+        canvas.clipRect(0f, 0f, w, h)
+        if (showGrid) {
+            gridPaint.color = Color.argb(28, 255, 255, 255)
+            gridPaint.strokeWidth = 1f
+            var lon = 0f
+            while (lon <= MAP_W) { val x = ox + lon * s; canvas.drawLine(x, 0f, x, h, gridPaint); lon += 15f }
+            var lat = 4f
+            while (lat <= MAP_H) { val y = oy + lat * s; canvas.drawLine(0f, y, w, y, gridPaint); lat += 15f }
+        }
         canvas.save()
         canvas.translate(ox, oy)
         canvas.scale(s, s)
@@ -69,13 +89,38 @@ class WorldMapView(
             canvas.drawCircle(x, y, r * (1f + 1.8f * phase), dotPaint)
             dotPaint.alpha = (190 + 65 * sin(phase * 2 * Math.PI)).toInt().coerceIn(0, 255)
             canvas.drawCircle(x, y, r, dotPaint)
+            dotPaint.color = Color.WHITE
+            dotPaint.alpha = 220
+            canvas.drawCircle(x, y, r * 0.35f, dotPaint)
         }
+        canvas.restore()
         if (any && isShown) postInvalidateDelayed(40)
     }
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
         if (visibility == VISIBLE) invalidate()
+    }
+
+    private fun viewArea(): RectF {
+        val all = RectF(0f, 0f, MAP_W, MAP_H)
+        val ar = if (height > 0) width.toFloat() / height else 2f
+        val b = RectF()
+        var first = true
+        if (zoomVisited) for (c in countries) {
+            if (c.iso !in visited) continue
+            val r = RectF(c.label.x - 12f, c.label.y - 9f, c.label.x + 12f, c.label.y + 9f)
+            if (first) { b.set(r); first = false } else b.union(r)
+        }
+        if (first) b.set(all)
+        var vw = maxOf(b.width() * (if (first) 1f else 1.3f), 40f)
+        var vh = maxOf(b.height() * (if (first) 1f else 1.3f), 25f)
+        // Ekranı tamamen doldur (boş kenar kalmasın)
+        if (vw / vh < ar) vw = vh * ar else vh = vw / ar
+        vw = minOf(vw, MAP_W); vh = minOf(vh, MAP_H)
+        val l = (b.centerX() - vw / 2).coerceIn(0f, MAP_W - vw)
+        val t = (b.centerY() - vh / 2).coerceIn(0f, MAP_H - vh)
+        return RectF(l, t, l + vw, t + vh)
     }
 
     companion object {
