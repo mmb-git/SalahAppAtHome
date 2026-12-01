@@ -7,6 +7,14 @@
 <style>
   @font-face { font-family: Amiri; src: url("fonts/Amiri-Regular.ttf"); }
   * { box-sizing: border-box; }
+  .mapdot { position:absolute; border-radius:50%; box-shadow:0 0 0 0 rgba(255,59,48,.7); animation:pulse 1.6s infinite; border:2px solid #fff; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(255,59,48,.7) } 100% { box-shadow:0 0 0 22px rgba(255,59,48,0) } }
+  #netBox { position:fixed; inset:0; background:#000c; z-index:99; display:none; flex-direction:column; padding:14px; color:#eee; }
+  #netBox.on { display:flex; }
+  #netRes { flex:1; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin-top:8px; align-content:start; }
+  #netRes .it { background:#222; border-radius:8px; padding:4px; font-size:11px; cursor:pointer; position:relative; }
+  #netRes .it img { width:100%; height:110px; object-fit:cover; border-radius:6px; display:block; }
+  #netRes .it.sel { outline:3px solid #D4AF37; }
   body { margin: 0; font-family: system-ui, sans-serif; background: #1b1b1b; color: #ddd; display: flex; height: 100vh; overflow: hidden; }
   #panel { width: 360px; overflow-y: auto; padding: 12px 14px 40px; background: #242424; border-right: 1px solid #333; }
   #stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; overflow: hidden; }
@@ -124,6 +132,7 @@
     <div class="hint" style="margin-top:8px">Resimler:</div>
     <div id="sl_imgs" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px"></div>
     <button onclick="document.getElementById('sl_up').click()">🖼️ Resim ekle</button>
+    <button onclick="netOpen('slide')">🌐 İnternetten resim ekle</button>
     <input type="file" id="sl_up" accept="image/*" multiple style="display:none" onchange="addSlideImages(this)">
     <div class="hint" style="margin-top:8px">Ayet:</div>
     <label>Ayet göster<input type="checkbox" id="sl_ayah"></label>
@@ -166,6 +175,7 @@
   <details><summary>Arka plan</summary>
     <div class="hint" id="bgWhich"></div>
     <button onclick="document.getElementById('upBg').click()">🖼️ Arka plan resmi yükle</button>
+    <button class="app-only" onclick="netOpen('bg')">🌐 İnternetten arka plan</button>
     <button class="danger" onclick="BG().image='';changed()">Resmi kaldır</button>
     <input type="file" id="upBg" accept="image/*" style="display:none" onchange="uploadBg(this)">
     <label>Karartma <input type="range" id="bgDim" min="0" max="90"><span id="bgDimV" class="hint"></span></label>
@@ -176,6 +186,11 @@
       </select></label>
     <label>Motif rengi <span id="bgMotifColor"></span></label>
     <label>Motif belirginliği <input type="range" id="bgMotifOp" min="0" max="50"><span id="bgMotifOpV" class="hint"></span></label>
+  </details>
+
+  <details class="app-only"><summary>🔊 Ezan sesi (internetten)</summary>
+    <div class="hint">Ezan sesini internetten bul, dinle, beğendiğini seç. Telefondan seçmek ve vakitleri açıp kapatmak için "🔔 Ezan" ekranı.</div>
+    <button onclick="netOpen('adhan')">🌐 İnternetten ezan sesi bul</button>
   </details>
 
   <details><summary>ℹ️ Hakkında</summary>
@@ -341,7 +356,7 @@ function motifCss(kind, color) {
 function elInner(e) {
   const t = TYPES[e.type];
   if (e.type === "line") return "";
-  if (e.type === "worldmap") return mapPreview(e);
+  if (e.type === "worldmap") return e.style && e.style !== "vector" ? tilePreview(e) : mapPreview(e);
   if (e.type === "image") return e.src ? `<img src="${e.src}" style="width:100%;height:100%;object-fit:${e.fit === "cover" ? "cover" : "contain"}">` : `<div style="width:100%;height:100%;border:2px dashed #888;display:flex;align-items:center;justify-content:center;color:#888;font-size:22px">🖼️ Resim seç</div>`;
   if (e.type === "note") return `<div style="width:100%;height:100%;border:2px dashed ${colorOf("@muted")};border-radius:8px;display:flex;align-items:center;justify-content:center;color:${colorOf("@muted")};font-size:24px">✏️ Not</div>`;
   if (e.type === "calendar") return calPreview(e);
@@ -377,6 +392,36 @@ function loadWorld(cb) {
   const sc = document.createElement("script"); sc.src = "world.js";
   sc.onload = () => { renderStage(); renderMapPicker(); cb && cb(); };
   document.head.appendChild(sc);
+}
+function tilePreview(e) {
+  if (!window.WORLD) { loadWorld(); return ""; }
+  const sel = new Set((SL && SL.mapCountries) || ["TR", "DE", "SA"]);
+  const mx = lon => (lon + 180) / 360, my = lat => { const r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
+  let b = null;
+  if (e.zoomVisited !== false) for (const c of WORLD.c) if (sel.has(c.i)) {
+    const x = c.l[0] + 180, y = 84 - c.l[1];
+    b = b ? [Math.min(b[0], x - 12), Math.min(b[1], y - 9), Math.max(b[2], x + 12), Math.max(b[3], y + 9)] : [x - 12, y - 9, x + 12, y + 9];
+  }
+  const k = b ? 1.3 : 1; if (!b) b = [0, 0, 360, 142];
+  let vw = Math.max((b[2] - b[0]) * k, 40), vh = Math.max((b[3] - b[1]) * k, 25);
+  const ar = e.w / e.h; if (vw / vh < ar) vw = vh * ar; else vh = vw / ar;
+  vw = Math.min(vw, 360); vh = Math.min(vh, 142);
+  const L = Math.min(Math.max((b[0] + b[2]) / 2 - vw / 2, 0), 360 - vw), Tp = Math.min(Math.max((b[1] + b[3]) / 2 - vh / 2, 0), 142 - vh);
+  const x0 = mx(L - 180), x1 = mx(L + vw - 180), y0 = my(84 - Tp), y1 = my(84 - Tp - vh);
+  const W = e.w, H = e.h, s = Math.max(W / (x1 - x0), H / (y1 - y0)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const z = Math.max(1, Math.min(9, Math.ceil(Math.log2(s / 256)))), n = 1 << z, ts = s / n;
+  const url = (x, y) => e.style === "dark" ? `https://basemaps.cartocdn.com/dark_all/${z}/${x}/${y}.png` : e.style === "voyager" ? `https://basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png` : `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+  let h = "";
+  for (let ty = Math.max(0, Math.floor((cy - H / 2 / s) * n)); ty <= Math.min(n - 1, Math.floor((cy + H / 2 / s) * n)); ty++)
+    for (let tx = Math.floor((cx - W / 2 / s) * n); tx <= Math.floor((cx + W / 2 / s) * n); tx++)
+      h += `<img src="${url(((tx % n) + n) % n, ty)}" style="position:absolute;left:${W / 2 + (tx / n - cx) * s}px;top:${H / 2 + (ty / n - cy) * s}px;width:${ts + 0.5}px;height:${ts + 0.5}px">`;
+  const dot = colorOf(e.dotColor), r = e.dotSize || 9;
+  for (const c of WORLD.c) if (sel.has(c.i)) {
+    const x = W / 2 + (mx(c.l[0]) - cx) * s, y = H / 2 + (my(c.l[1]) - cy) * s;
+    h += `<div class="mapdot" style="left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;background:${dot}"></div>`;
+  }
+  h += `<div style="position:absolute;right:0;bottom:0;background:#fffa;color:#333;font-size:11px;padding:1px 5px">© OpenStreetMap${e.style === "osm" ? "" : " © CARTO"}</div>`;
+  return `<div style="position:relative;width:100%;height:100%;overflow:hidden;border-radius:12px;background:${colorOf(e.oceanColor || "#0E2438")}">${h}</div>`;
 }
 let mapSvgCache = null;
 function mapPreview(e) {
@@ -599,6 +644,7 @@ function renderProps() {
   }
   if (t === "calendar") h += '<div class="hint">Dokununca tam ekran takvim açılır.</div>';
   if (t === "worldmap") {
+    h += selInput(e, "style", "Harita türü", { vector: "Çizim harita (renkleri değişir)", voyager: "Gerçek harita · açık (internet)", osm: "Gerçek harita · OpenStreetMap (internet)", dark: "Gerçek harita · koyu (internet)" });
     h += chkInput(e, "zoomVisited", "Gittiğim ülkelere yakınlaştır");
     h += chkInput(e, "grid", "Enlem/boylam çizgileri");
     h += colorInput(e, "oceanColor", "Deniz rengi");
@@ -613,6 +659,7 @@ function renderProps() {
   if (t === "image") {
     h += selInput(e, "fit", "Sığdırma", { contain: "Resmin tamamı görünsün", cover: "Kutuyu doldursun (kırpar)" });
     h += `<button onclick="window.__replace=${sel};document.getElementById('upImg').click()">🔄 Resmi değiştir</button>`;
+    if (IN_APP) h += `<button onclick="window.__replace=${sel};netOpen('image')">🌐 İnternetten değiştir</button>`;
   }
   if (t === "note") h += '<div class="hint">Notu yazmak için üstteki ✏️ Not düğmesine bas ya da tablette bu kutuya dokun.</div>';
   if (t === "prayers") {
@@ -833,6 +880,111 @@ function renderSlides() {
       `<div class="row2" style="justify-content:space-between;border-bottom:1px solid #333;padding:3px 0"><span style="font-size:12px">📖 ${a.ref}</span><button onclick="SL.manual.splice(${i},1);renderSlides()">✖</button></div>`).join("") || '<div class="hint">Henüz ayet seçilmedi</div>';
   }
 }
+// ---------- İnternetten resim / ses ----------
+let netTarget = "", netItems = [], netPicked = new Set(), netSeq = 0;
+const netCbs = {};
+window.onFetched = (id, text) => { const cb = netCbs[id]; delete netCbs[id]; if (cb) cb(JSON.parse(text)); };
+function netFetch(url, kind, name) {
+  return new Promise(res => {
+    if (!IN_APP) { // tarayıcıda (bilgisayarda) doğrudan
+      fetch(url).then(r => kind === "text" ? r.text() : r.blob()).then(d => {
+        if (kind === "text") return res({ ok: true, data: d });
+        const fr = new FileReader(); fr.onload = () => res({ ok: true, data: fr.result }); fr.readAsDataURL(d);
+      }).catch(e => res({ ok: false, error: String(e) }));
+      return;
+    }
+    const id = "n" + (++netSeq); netCbs[id] = res;
+    Android.fetchUrl(id, url, kind, name || "");
+  });
+}
+const NET_CHIPS = { image: ["cami", "mosque interior", "Kaaba", "Masjid an-Nabawi", "Süleymaniye", "Blue Mosque", "Al-Aqsa", "islamic pattern", "nature landscape"],
+  adhan: ["adhan", "azan", "call to prayer", "ezan"] };
+function netOpen(target) {
+  netTarget = target; netPicked = new Set(); netItems = [];
+  const audio = target === "adhan";
+  document.getElementById("netTitle").textContent = { bg: "🌐 İnternetten arka plan", slide: "🌐 İnternetten slayt resimleri", image: "🌐 İnternetten resim", adhan: "🌐 İnternetten ezan sesi" }[target];
+  document.getElementById("netChips").innerHTML = NET_CHIPS[audio ? "adhan" : "image"].map(c => `<button onclick="document.getElementById('netQ').value='${c}';netSearch()">${c}</button>`).join("");
+  document.getElementById("netAddBtn").style.display = target === "slide" ? "" : "none";
+  document.getElementById("netRes").innerHTML = "";
+  document.getElementById("netBox").classList.add("on");
+  document.getElementById("netQ").value = audio ? "adhan" : "mosque";
+  netSearch();
+}
+function netClose() { document.getElementById("netBox").classList.remove("on"); document.querySelectorAll("#netRes audio").forEach(a => a.pause()); }
+async function netSearch() {
+  const q = document.getElementById("netQ").value.trim(); if (!q) return;
+  const audio = netTarget === "adhan";
+  const res = document.getElementById("netRes"); res.innerHTML = '<div class="hint">Aranıyor…</div>';
+  const api = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=30"
+    + "&gsrsearch=" + encodeURIComponent(q + (audio ? " filetype:audio" : " filetype:bitmap"))
+    + "&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiextmetadatafilter=Artist|LicenseShortName" + (audio ? "" : "&iiurlwidth=320");
+  const r = await netFetch(api, "text");
+  if (!r.ok) { res.innerHTML = '<div class="hint">İnternete bağlanılamadı: ' + r.error + '</div>'; return; }
+  const pages = Object.values((JSON.parse(r.data).query || {}).pages || {}).sort((a, b) => a.index - b.index);
+  netItems = pages.map(p => { const ii = (p.imageinfo || [])[0] || {}; const md = ii.extmetadata || {};
+    return { title: p.title.replace(/^File:/, "").replace(/\.[a-z0-9]+$/i, ""), url: ii.url, thumb: ii.thumburl, w: ii.width, h: ii.height, mime: ii.mime || "",
+      lic: (md.LicenseShortName || {}).value || "", dur: ii.duration }; })
+    .filter(i => i.url && (audio ? /audio|ogg/.test(i.mime) : (i.w >= 600 && /jpeg|png|webp/.test(i.mime))));
+  if (!netItems.length) { res.innerHTML = '<div class="hint">Sonuç yok, başka bir kelime dene (İngilizce daha çok sonuç verir).</div>'; return; }
+  res.innerHTML = netItems.map((i, k) => audio
+    ? `<div class="it" style="grid-column:1/-1"><b>${i.title}</b> <span class="hint">${i.lic}</span><br><audio controls preload="none" src="${i.url}" style="width:100%"></audio><button onclick="netPick(${k})">✅ Bunu ezan sesi yap</button></div>`
+    : `<div class="it" id="ni${k}" onclick="netPick(${k})"><img loading="lazy" src="${i.thumb}"><div>${i.title.slice(0, 40)}</div><div class="hint">${i.lic}</div></div>`).join("");
+}
+function bigUrl(i) { // 1600 px'lik küçültülmüş kopya, yoksa orijinal
+  return i.thumb && i.w > 1280 ? i.thumb.replace(/\/\d+px-/, "/1280px-") : i.url;
+}
+async function netImage(i) {
+  const good = r => r.ok && /^data:image/.test(r.data);
+  let r = await netFetch(bigUrl(i), "image");
+  if (!good(r) && i.url !== bigUrl(i)) r = await netFetch(i.url, "image");
+  if (r.ok && !good(r)) r = { ok: false, error: "resim değil" };
+  if (!r.ok) throw new Error(r.error);
+  return r.data;
+}
+async function netPick(k) {
+  const i = netItems[k];
+  if (netTarget === "slide") { netPicked.has(k) ? netPicked.delete(k) : netPicked.add(k); document.getElementById("ni" + k).classList.toggle("sel"); document.getElementById("netAddBtn").textContent = `✅ Seçilenleri ekle (${netPicked.size})`; return; }
+  toast("İndiriliyor…");
+  if (netTarget === "adhan") {
+    document.querySelectorAll("#netRes audio").forEach(a => a.pause());
+    const r = await netFetch(i.url, "adhan", i.title);
+    toast(r.ok ? "Ezan sesi değişti: " + i.title : "Olmadı: " + r.error);
+    if (r.ok) netClose();
+    return;
+  }
+  try { await applyNetImage(await netImage(i)); netClose(); } catch (e) { toast("İndirilemedi: " + e.message); }
+}
+async function applyNetImage(dataUrl) {
+  const img = await loadImg(dataUrl);
+  const shrink = max => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.85); };
+  if (netTarget === "bg") { pushHist(); BG().image = shrink(1600); if (!BG().dim) BG().dim = 0.3; changed(true); toast("Arka plan eklendi"); }
+  else if (netTarget === "image") {
+    const src = shrink(1280);
+    if (window.__replace != null && E()[window.__replace] && E()[window.__replace].type === "image") { pushHist(); E()[window.__replace].src = src; changed(true); }
+    else addEl("image", { src, w: Math.round(320 * img.width / img.height), h: 320 });
+    window.__replace = null;
+  } else if (netTarget === "slide") {
+    const name = Android.addSlideImage(shrink(1600));
+    if (!name) throw new Error("kaydedilemedi");
+    const t = document.createElement("canvas"), tk = 160 / Math.max(img.width, img.height);
+    t.width = Math.round(img.width * tk); t.height = Math.round(img.height * tk); t.getContext("2d").drawImage(img, 0, 0, t.width, t.height);
+    SL.images.push({ file: name, thumb: t.toDataURL("image/jpeg", 0.7) });
+  }
+}
+async function netAddSelected() {
+  const ks = [...netPicked]; let ok = 0;
+  for (const k of ks) { toast(`İndiriliyor ${ok + 1}/${ks.length}…`); try { await applyNetImage(await netImage(netItems[k])); ok++; } catch (e) {} }
+  renderSlides(); toast(ok + " resim eklendi"); netClose();
+}
+async function netFromUrl() {
+  const u = document.getElementById("netUrl").value.trim(); if (!/^https?:\/\//.test(u)) { toast("Bağlantı https:// ile başlamalı"); return; }
+  toast("İndiriliyor…");
+  if (netTarget === "adhan") { const r = await netFetch(u, "adhan", u.split("/").pop().slice(0, 40)); toast(r.ok ? "Ezan sesi değişti" : "Olmadı: " + r.error); if (r.ok) netClose(); return; }
+  const r = await netFetch(u, "image");
+  if (r.ok && !/^data:image/.test(r.data)) { toast("Bu bağlantı bir resim değil"); return; }
+  if (!r.ok) { toast("İndirilemedi: " + r.error); return; }
+  try { await applyNetImage(r.data); if (netTarget === "slide") renderSlides(); netClose(); } catch (e) { toast("Bu bir resim değil gibi"); }
+}
 function designPage(p) {
   setPage(p);
   document.getElementById("panel").scrollTop = 0;
@@ -931,5 +1083,14 @@ document.getElementById("aboutYear").textContent = new Date().getFullYear();
 if (IN_APP) { try { const v = JSON.parse(Android.getInfo()).version; if (v) document.getElementById("aboutVer").textContent = "v" + v; } catch (e) {} }
 buildStatic(); setMode();
 </script>
+<div id="netBox">
+  <div style="display:flex;gap:6px;align-items:center"><b id="netTitle" style="flex:1">🌐 İnternetten</b><button onclick="netClose()">✖ Kapat</button></div>
+  <div style="display:flex;gap:6px;margin-top:8px"><input type="text" id="netQ" style="flex:1" placeholder="Ara (ör. cami, Kabe, Mescid-i Nebevi)"><button onclick="netSearch()">🔍 Ara</button></div>
+  <div id="netChips" style="margin-top:6px"></div>
+  <div style="display:flex;gap:6px;margin-top:6px"><input type="text" id="netUrl" style="flex:1" placeholder="…ya da bağlantı yapıştır (https://…)"><button onclick="netFromUrl()">⬇️ İndir</button></div>
+  <div class="hint" id="netHint">Resimler ve sesler Wikimedia Commons'tan (serbest lisanslı) gelir.</div>
+  <div id="netRes"></div>
+  <div style="display:flex;gap:6px;margin-top:8px"><button id="netAddBtn" onclick="netAddSelected()" style="flex:1;display:none">✅ Seçilenleri ekle</button></div>
+</div>
 </body>
 </html>

@@ -228,6 +228,60 @@ class SettingsActivity : Activity() {
             runOnUiThread { finish() }
         }
 
+        /**
+         * İnternetten indirir. kind: "text" (metin döner), "image" (data URL döner),
+         * "adhan" (ezan sesi olarak kaydeder). Sonuç window.onFetched(id, jsonText) ile gelir.
+         */
+        @JavascriptInterface
+        fun fetchUrl(id: String, url: String, kind: String, name: String) {
+            Thread {
+                val result = try {
+                    var cur = URL(url)
+                    var conn: HttpURLConnection
+                    var hops = 0
+                    while (true) {
+                        conn = cur.openConnection() as HttpURLConnection
+                        conn.instanceFollowRedirects = false
+                        conn.setRequestProperty("User-Agent", "Byctech-NamazEkrani/1.0 (github.com/mmb-git/SalahAppAtHome)")
+                        conn.connectTimeout = 20_000
+                        conn.readTimeout = 60_000
+                        val loc = conn.getHeaderField("Location")
+                        if (conn.responseCode in 301..308 && loc != null && hops++ < 5) {
+                            conn.disconnect(); cur = URL(cur, loc); continue
+                        }
+                        break
+                    }
+                    if (conn.responseCode >= 400) throw Exception("HTTP " + conn.responseCode)
+                    val mime = conn.contentType ?: ""
+                    val bytes = conn.inputStream.use { it.readBytes() }
+                    conn.disconnect()
+                    if (bytes.size > 25_000_000) throw Exception("Dosya çok büyük")
+                    val out = JSONObject().put("ok", true)
+                    when (kind) {
+                        "text" -> out.put("data", String(bytes, Charsets.UTF_8))
+                        "image" -> out.put("data", "data:" + (if (mime.startsWith("image")) mime.substringBefore(";")
+                            else if (bytes.size > 4 && ((bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()) || (bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte()))) "image/jpeg"
+                            else "text/plain") +
+                            ";base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+                        "adhan" -> {
+                            val tmp = java.io.File(filesDir, "ezan_custom.tmp")
+                            tmp.writeBytes(bytes)
+                            // Çalınabiliyor mu dene
+                            val mp = android.media.MediaPlayer()
+                            try { mp.setDataSource(tmp.path); mp.prepare() } finally { mp.release() }
+                            val dest = AdhanService.customFile(this@SettingsActivity)
+                            if (!tmp.renameTo(dest)) { tmp.copyTo(dest, true); tmp.delete() }
+                            AppSettings(this@SettingsActivity).adhanName = name.ifEmpty { "İnternetten" }
+                        }
+                    }
+                    out.toString()
+                } catch (e: Exception) {
+                    JSONObject().put("ok", false).put("error", e.message ?: e.toString()).toString()
+                }
+                web.post { web.evaluateJavascript("window.onFetched(${JSONObject.quote(id)}, ${JSONObject.quote(result)})", null) }
+            }.start()
+        }
+
         /** Şehir arar, sonucu window.onGeocode(jsonText) ile geri verir */
         @JavascriptInterface
         fun geocode(query: String) {
