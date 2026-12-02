@@ -90,6 +90,8 @@ class MainActivity : Activity() {
     private var ayahList = JSONArray()
     private var slideItems = ArrayList<String>() // resim dosya adı ya da "@ayah"
     private var slideIdx = 0
+    private val slideSecs = ArrayList<Int>()
+    private var pagesShown = 0
     private var showingSlide = false
     private val slideImages = ArrayList<String>()
     private var ayahOnImage = false
@@ -237,8 +239,6 @@ class MainActivity : Activity() {
                     startService(Intent(this, AdhanService::class.java).setAction(AdhanService.ACTION_STOP))
                     return true
                 }
-                // Slayttayken dokununca namaz ekranına dön
-                if (showingSlide) showPrayer()
                 downX = ev.x
                 downY = ev.y
                 handler.removeCallbacks(openSettings)
@@ -247,7 +247,23 @@ class MainActivity : Activity() {
             MotionEvent.ACTION_MOVE -> {
                 if (abs(ev.x - downX) > 40 || abs(ev.y - downY) > 40) handler.removeCallbacks(openSettings)
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN ->
+            MotionEvent.ACTION_UP -> {
+                handler.removeCallbacks(openSettings)
+                val dx = ev.x - downX
+                val dy = ev.y - downY
+                if (abs(dx) > 120 && abs(dx) > abs(dy) * 1.5f && slideItems.isNotEmpty() && !locked()) {
+                    // Kaydırma: sola = sonraki sayfa, sağa = önceki sayfa
+                    if (dx > 0) slideIdx -= if (showingSlide) 2 else 1
+                    pagesShown = 0
+                    showNextSlide()
+                    // elle geçince biraz daha uzun kalsın
+                    pageUntil = maxOf(pageUntil, System.currentTimeMillis() + 30_000L)
+                    return true
+                }
+                // Slayttayken dokununca namaz ekranına dön
+                if (showingSlide && abs(dx) < 40 && abs(dy) < 40) showPrayer()
+            }
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN ->
                 handler.removeCallbacks(openSettings)
         }
         return super.dispatchTouchEvent(ev)
@@ -264,7 +280,9 @@ class MainActivity : Activity() {
         prayerPage = prayer
 
         slides = SlideStore.load(this)
-        if (slides.optBoolean("enabled", true)) {
+        if (slides.optBoolean("enabled", true) && slides.optJSONArray("order") != null) {
+            buildFromOrder(root, portrait, prayerTheme)
+        } else if (slides.optBoolean("enabled", true)) {
             val imgs = slides.optJSONArray("images") ?: JSONArray()
             for (i in 0 until imgs.length()) imgs.optJSONObject(i)?.optString("file")?.let {
                 if (it.isNotEmpty()) slideImages += it
@@ -358,6 +376,56 @@ class MainActivity : Activity() {
         root.addView(warnView)
         updateCalendarViews()
         return root
+    }
+
+    /** Yeni slayt sırası: kullanıcının dizdiği liste (resim, ayet, takvim, harita, serbest) */
+    private fun buildFromOrder(root: FrameLayout, portrait: Boolean, prayerTheme: Theme) {
+        val order = slides.optJSONArray("order") ?: return
+        val dir = SlideStore.dir(this)
+        fun page(key: String): View {
+            val p = buildPage(Theme.load(this, key + if (portrait) "Portrait" else "Landscape"))
+            p.visibility = View.INVISIBLE
+            root.addView(p)
+            return p
+        }
+        for (i in 0 until order.length()) {
+            val o = order.optJSONObject(i) ?: continue
+            if (!o.optBoolean("on", true)) continue
+            val sec = o.optInt("sec", 15).coerceAtLeast(3)
+            val item = when (o.optString("t")) {
+                "img" -> o.optString("f").takeIf { it.isNotEmpty() && File(dir, it).exists() }
+                "ayah" -> {
+                    if (ayahPage == null) {
+                        ayahList = if (slides.optString("ayahMode", "auto") == "manual") {
+                            slides.optJSONArray("manual") ?: JSONArray()
+                        } else {
+                            try {
+                                JSONArray(assets.open("ayetler.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+                            } catch (e: Exception) {
+                                JSONArray()
+                            }
+                        }
+                        if (ayahList.length() > 0) ayahPage = page("ayah")
+                    }
+                    if (ayahPage != null) AYAH else null
+                }
+                "cal" -> { if (calPage == null) calPage = page("cal"); CAL }
+                "map" -> { if (mapPage == null) mapPage = page("map"); MAP }
+                "custom" -> { if (customPage == null) customPage = page("custom"); CUSTOM }
+                else -> null
+            } ?: continue
+            slideItems += item
+            slideSecs += sec
+        }
+        if (slideItems.any { it != AYAH && it != CUSTOM && it != MAP && it != CAL }) {
+            val iv = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(prayerTheme.color("@bg", Color.BLACK))
+                visibility = View.GONE
+            }
+            root.addView(iv)
+            imagePage = iv
+        }
     }
 
     /** Bir sayfayı (namaz ya da ayet) temadan kurar */
@@ -779,6 +847,12 @@ class MainActivity : Activity() {
             return
         }
         if (now < pageUntil) return
+        if (slides.optJSONArray("order") != null) {
+            // Namaz ekranı kaç sayfada bir gelsin (0 = sadece vakit yaklaşınca)
+            val every = slides.optInt("prayerEvery", 1)
+            if (showingSlide && every > 0 && pagesShown >= every) showPrayer() else showNextSlide()
+            return
+        }
         if (showingSlide) {
             // "Arka arkaya" seçiliyse resimden sonra araya namaz ekranı girmeden ayet gelir
             val chain = slides.optString("ayahStyle", "separate") == "chain" &&
@@ -792,6 +866,7 @@ class MainActivity : Activity() {
 
     private fun showPrayer() {
         showingSlide = false
+        pagesShown = 0
         imagePage?.visibility = View.GONE
         imagePage?.setImageDrawable(null)
         ayahPage?.visibility = View.INVISIBLE
@@ -804,8 +879,10 @@ class MainActivity : Activity() {
 
     private fun showNextSlide() {
         if (slideItems.isEmpty()) return
-        val item = slideItems[slideIdx % slideItems.size]
-        slideIdx++
+        val idx = ((slideIdx % slideItems.size) + slideItems.size) % slideItems.size
+        val item = slideItems[idx]
+        slideIdx = idx + 1
+        pagesShown++
         lastItem = item
         val target: View? = if (item == CUSTOM) {
             customPage
@@ -854,7 +931,7 @@ class MainActivity : Activity() {
         if (target !== imagePage) imagePage?.visibility = View.GONE
         fadeIn(target)
         val base = slides.optInt("slideSec", 15)
-        val sec = when (item) {
+        val sec = slideSecs.getOrNull(idx) ?: when (item) {
             AYAH -> slides.optInt("ayahSec", base)
             CUSTOM -> slides.optInt("customSec", base)
             MAP -> slides.optInt("mapSec", base)

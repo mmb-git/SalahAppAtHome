@@ -67,17 +67,89 @@
     .el .handle { width: 28px; height: 28px; right: -14px; bottom: -14px; }
   }
   #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #D4AF37; color: #111; padding: 8px 16px; border-radius: 6px; display: none; font-weight: bold; }
+
+  /* ---------- v0.11 görünüm ---------- */
+  :root { --bg1:#0c3640; --bg2:#0f4f5c; --card:rgba(255,255,255,.07); --card2:rgba(255,255,255,.12); --line:rgba(255,255,255,.12); --txt:#eef5f5; --mut:#a9c3c6; --gold:#E3B341; --teal:#14707f; }
+  body { background: linear-gradient(160deg, var(--bg1), var(--bg2)); color: var(--txt); font-family: "Segoe UI", Roboto, system-ui, sans-serif; }
+  #panel { width: 420px; background: rgba(0,0,0,.18); border-right: 1px solid var(--line); padding: 0 16px 60px; backdrop-filter: blur(6px); }
+  #topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 12px 0 10px; background: linear-gradient(var(--bg1) 80%, transparent); }
+  #topTitle { flex: 1; font-size: 19px; font-weight: 600; letter-spacing: .2px; }
+  #topbar button { margin: 0; border: none; }
+  #topbar .ico { width: 40px; height: 40px; border-radius: 50%; background: var(--card); color: var(--txt); font-size: 20px; padding: 0; }
+  #topbar .ico:disabled { opacity: .3; }
+  #topbar .save { background: var(--gold); color: #1a1a1a; font-weight: 700; border-radius: 20px; padding: 0 18px; height: 40px; font-size: 14px; }
+  #backBtn { font-size: 30px !important; line-height: 36px; }
+  #panel.home #backBtn { visibility: hidden; }
+  .hello { text-align: center; margin: 8px 0 18px; }
+  .hello .h1 { font-size: 24px; font-weight: 700; }
+  .hello .h2 { color: var(--mut); font-size: 14px; margin-top: 4px; }
+  #cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .hc { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 8px 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; color: var(--txt); font-size: 14px; font-weight: 500; text-align: center; margin: 0; transition: background .15s, transform .1s; }
+  .hc:hover, .hc:active { background: var(--card2); transform: scale(.98); }
+  .hc .circ { width: 58px; height: 58px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; color: var(--teal); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .hc .circ svg { width: 30px; height: 30px; }
+  .hc small { color: var(--mut); font-size: 11px; font-weight: 400; margin-top: -6px; }
+  #panel.home details, #panel.home [data-sec] { display: none !important; }
+  #panel:not(.home) #home { display: none; }
+  [data-sec].off { display: none !important; }
+  details { border: 1px solid var(--line); background: var(--card); border-radius: 16px; padding: 10px 14px; margin: 0 0 12px; }
+  summary { list-style: none; color: var(--gold); font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 600; pointer-events: none; }
+  summary::-webkit-details-marker { display: none; }
+  label { font-size: 14px; margin: 9px 0; color: var(--txt); }
+  .hint { color: var(--mut); font-size: 12px; }
+  .sub { color: var(--gold); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; margin: 14px 0 6px; font-weight: 600; }
+  .card { background: rgba(0,0,0,.15); border-radius: 12px; padding: 4px 10px; }
+  button { background: var(--card2); border: 1px solid var(--line); color: var(--txt); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+  button:hover { background: rgba(255,255,255,.18); }
+  button.main { background: var(--gold); color: #1a1a1a; border-color: var(--gold); }
+  button.wide { display: block; width: 100%; margin: 8px 0; padding: 11px; font-size: 14px; }
+  .addrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .addrow button { flex: 1 1 30%; margin: 0; }
+  input[type=number], select, input[type=text], textarea { background: rgba(0,0,0,.25); color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 14px; }
+  label > input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 46px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.18); position: relative; cursor: pointer; transition: background .2s; flex: none; margin: 0; }
+  label > input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  label > input[type=checkbox]:checked { background: var(--gold); }
+  label > input[type=checkbox]:checked::after { left: 23px; }
+  input[type=range] { accent-color: var(--gold); }
+  .modes button.on { background: var(--gold); border-color: var(--gold); color: #1a1a1a; }
+  #frameWrap { box-shadow: 0 20px 50px rgba(0,0,0,.45), 0 0 0 8px #0a0a0a, 0 0 0 9px #333; border-radius: 6px; }
+  #stage .stageLbl { color: var(--mut); font-size: 12px; margin-bottom: 10px; letter-spacing: 1px; text-transform: uppercase; }
+  .orow { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,.18); border-radius: 12px; padding: 6px 8px; margin: 6px 0; }
+  .orow.off { opacity: .45; }
+  .orow .th { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; background: rgba(255,255,255,.1); display: flex; align-items: center; justify-content: center; font-size: 22px; flex: none; }
+  .orow .nm { flex: 1 1 auto; font-size: 13px; min-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .orow .nm b { display: block; font-weight: 600; }
+  .orow input[type=number] { width: 52px; padding: 4px; flex: none; }
+  .orow { gap: 5px; } .orow button { flex: none; padding: 6px 7px !important; }
+  .orow button { margin: 0; padding: 6px 8px; border-radius: 8px; }
+  .orow .n { color: var(--mut); font-size: 11px; width: 16px; text-align: right; flex: none; }
+  #prevOver { position: absolute; inset: 0; pointer-events: none; z-index: 20; display: none; align-items: center; justify-content: center; text-align: center; border-radius: 4px; }
+  #prevImg { position: absolute; inset: 0; z-index: 19; display: none; background: #000 center / contain no-repeat; }
+  #toast { background: var(--gold); border-radius: 20px; }
+  @media (max-width: 900px) { #panel { width: 100%; } }
 </style>
 </head>
 <body>
-<div id="panel">
-  <div class="app-only appbar"><button class="main" onclick="appSave()">💾 Kaydet</button><button onclick="Android.openAdhan()">🔔 Ezan</button><button onclick="Android.openCalendar()">📅 Takvim</button><button onclick="Android.openNote()">✏️ Not</button><button onclick="if(confirm('Değişiklikler kaydedilmeden çıkılsın mı?'))Android.close()">✖ Vazgeç</button></div>
-  <h1>🎨 Byctech · Namaz Ekranı</h1>
+<div id="panel" class="home">
+  <div id="topbar">
+    <button id="backBtn" class="ico" onclick="goHome()" title="Geri">‹</button>
+    <div id="topTitle">Ayarlar</div>
+    <button class="ico" id="undoBtn" onclick="undo()" title="Geri al">↶</button>
+    <button class="ico" id="redoBtn" onclick="redo()" title="Yinele">↷</button>
+    <button class="save app-only" onclick="appSave()">Kaydet</button>
+    <button class="ico app-only" onclick="if(!dirty()||confirm('Kaydedilmemiş değişiklikler var. Çıkılsın mı?'))Android.close()" title="Kapat">✕</button>
+  </div>
+  <div id="home">
+    <div class="hello"><div class="h1">Namaz Ekranı</div><div class="h2">Uygulamayı dilediğin gibi düzenle</div></div>
+    <div id="cards"></div>
+  </div>
+  <div data-sec="design">
   <div class="modes"><button id="p_namaz" onclick="setPage('namaz')">🕌 Namaz sayfası</button><button id="p_ayah" onclick="setPage('ayah')">📖 Ayet sayfası</button><button id="p_custom" onclick="setPage('custom')">✨ Serbest</button><button id="p_map" onclick="setPage('map')">🌍 Harita</button><button id="p_cal" onclick="setPage('cal')">📅 Takvim</button></div>
   <div class="modes"><button id="m_landscape" onclick="setDev('landscape')">🖥 Tablet (yatay)</button><button id="m_portrait" onclick="setDev('portrait')">📱 Telefon (dikey)</button></div>
-  <div class="hint">Öğeleri fareyle sürükle, sağ alt köşedeki mavi kareden büyüt. Ok tuşları: 1 px (Shift: 10 px). Delete: sil. Ctrl+Z: geri al.</div>
+  <div class="hint">Öğeleri sürükle, sağ alt köşedeki mavi kareden büyüt. Ok tuşları: 1 px (Shift: 10 px). Delete: sil.</div>
+  </div>
 
-  <details class="app-only" id="appBox"><summary>Konum ve vakitler</summary>
+  <details data-sec="konum" class="app-only" id="appBox"><summary>Konum ve vakitler</summary>
     <div class="hint" id="cityCur"></div>
     <div class="row2"><input type="text" id="cityQ" placeholder="Şehir ara (ör. Dortmund)" style="flex:1"><button onclick="searchCity()">🔍 Ara</button></div>
     <div id="cityRes"></div>
@@ -91,14 +163,14 @@
     <div class="offs" id="offs"></div>
   </details>
 
-<details class="app-only"><summary>Takvim (Google)</summary>
+<details data-sec="takvim" class="app-only"><summary>Takvim (Google)</summary>
     <div class="hint">Google Takvim'i bilgisayarda aç → sol altta takviminin yanındaki ⋮ → <b>Ayarlar ve paylaşım</b> → en altta <b>"iCal biçiminde gizli adres"</b>i kopyala, buraya yapıştır. Takvim yarım saatte bir kendiliğinden güncellenir.</div>
     <input type="text" id="calUrl" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" style="width:100%;margin:6px 0">
     <div class="row2"><button onclick="testCal()">🔍 Dene</button><span id="calRes" class="hint"></span></div>
     <div class="hint">Namaz ekranına takvimi koymak için yukarıda <b>Ekle → Aylık takvim / Yaklaşan etkinlikler</b>.</div>
   </details>
 
-  <details class="app-only"><summary>⏳ Vakit çıkıyor uyarısı</summary>
+  <details data-sec="uyari" class="app-only"><summary>⏳ Vakit çıkıyor uyarısı</summary>
     <label>Uyarı açık<input type="checkbox" id="w_en"></label>
     <label>Vaktin çıkmasına kaç dk kala<input type="number" id="w_min" min="1" max="120"></label>
     <label>Ses<select id="w_sound"><option value="notify">Bildirim sesi</option><option value="beep">Bip</option><option value="none">Sessiz</option></select></label>
@@ -106,22 +178,22 @@
     <div class="hint">Ekranda büyük bir yazı çıkar: "Öğle namazının çıkmasına 15 dakika kaldı, kılmadıysan şimdi kıl". Dokununca kapanır. Sabah namazı güneş doğunca, yatsı imsakta çıkar.</div>
   </details>
 
-  <details class="app-only"><summary>☀️ Otomatik parlaklık</summary>
+  <details data-sec="ekran" class="app-only"><summary>Otomatik parlaklık</summary>
     <label>Ortam ışığına göre ayarla<input type="checkbox" id="a_en"></label>
     <label>Karanlıkta en az (%)<input type="number" id="a_min" min="1" max="100"></label>
     <label>Aydınlıkta en çok (%)<input type="number" id="a_max" min="1" max="100"></label>
     <div class="hint">Tabletin ışık sensörünü kullanır: oda aydınlıkken ekran parlar, karardıkça kısılır. Gece karartması açıksa gece o geçerlidir.</div>
   </details>
 
-  <details class="app-only"><summary>Gece karartma</summary>
+  <details data-sec="ekran" class="app-only"><summary>Gece karartma</summary>
     <label>Gece ekranı karart<input type="checkbox" id="n_en"></label>
     <label>Yatsıdan kaç dk sonra başlasın<input type="number" id="n_after" min="0" max="300"></label>
     <label>İmsaktan kaç dk önce bitsin<input type="number" id="n_before" min="0" max="300"></label>
-    <label>Gece parlaklığı (%)<input type="number" id="n_level" min="1" max="100"></label>
-    <div class="hint">Karanlıkta ekrana dokununca 1 dakika aydınlanır. Ezan okunurken karartma olmaz.</div>
+    <label>Gece parlaklığı <input type="range" id="n_level" min="1" max="100"><span id="n_levelV" class="hint"></span></label>
+    <div class="hint">Karanlıkta ekrana dokununca 1 dakika aydınlanır. Ezan okunurken karartma olmaz. Sağdaki önizleme gece görünümünü gösterir.</div>
   </details>
 
-  <details class="app-only"><summary>Kiosk (duvar modu)</summary>
+  <details data-sec="kiosk" class="app-only"><summary>Kiosk (duvar modu)</summary>
     <div class="hint"><b>1.</b> Tablet açılınca uygulama kendiliğinden gelsin: aşağıdaki düğmeye bas, listeden <b>Namaz Ekranı</b>'nı seç.</div>
     <button onclick="Android.openHomeSettings()">🏠 Ana ekran uygulaması yap</button>
     <div class="hint" style="margin-top:8px"><b>2.</b> Kimse uygulamadan çıkamasın (isteğe bağlı):</div>
@@ -129,57 +201,64 @@
     <div class="hint">Kaydedince tablet "Uygulama sabitlensin mi?" diye sorar, onayla. Sabitlemeyi kaldırmak için bu kutuyu kapatıp kaydet. Ana ekrana dönmek için Ana ekran uygulamasını tekrar değiştirebilirsin.</div>
   </details>
 
-  <details class="app-only"><summary>Yedek</summary>
+  <details data-sec="yedek" class="app-only"><summary>Yedek</summary>
     <div class="hint">Tasarım, ayarlar, slayt resimleri, ayetler, not ve ezan sesi tek dosyada.</div>
     <button onclick="Android.exportBackup()">💾 Yedeği dışa aktar</button>
     <button onclick="if(confirm('Şu anki her şey yedektekiyle değiştirilsin mi?'))Android.importBackup()">📂 Yedekten geri yükle</button>
   </details>
 
-  <details class="app-only" id="slideBox"><summary>Slayt (resim ve ayet)</summary>
-    <label>Slayt gösterisi<input type="checkbox" id="sl_enabled"></label>
-    <label>Namaz ekranı süresi (sn)<input type="number" id="sl_prayerSec" min="5" max="3600"></label>
-    <label>Resim süresi (sn)<input type="number" id="sl_imageSec" min="3" max="3600"></label>
-    <label>Ayet süresi (sn)<input type="number" id="sl_ayahSec" min="3" max="3600"></label>
-    <label>Harita süresi (sn)<input type="number" id="sl_mapSec" min="3" max="3600"></label>
-    <label>Serbest sayfa süresi (sn)<input type="number" id="sl_customSec" min="3" max="3600"></label>
-    <label>Takvim süresi (sn)<input type="number" id="sl_calSec" min="3" max="3600"></label>
-    <label>Vakitten önce sabit (dk)<input type="number" id="sl_lockBefore" min="0" max="120"></label>
-    <label>Vakit girince sabit (dk)<input type="number" id="sl_lockAfter" min="0" max="120"></label>
-    <div class="hint" style="margin-top:8px">Resimler:</div>
-    <div id="sl_imgs" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px"></div>
-    <button onclick="document.getElementById('sl_up').click()">🖼️ Resim ekle</button>
-    <button onclick="netOpen('slide')">🌐 İnternetten resim ekle</button>
-    <input type="file" id="sl_up" accept="image/*" multiple style="display:none" onchange="addSlideImages(this)">
-    <div class="hint" style="margin-top:8px">Ayet:</div>
-    <label>Ayet göster<input type="checkbox" id="sl_ayah"></label>
-    <label>Resim ve ayet<select id="sl_style"><option value="separate">Arada namaz ekranı gelsin</option><option value="chain">Arka arkaya gelsin (resim → ayet)</option></select></label>
-    <label>Hangi ayetler<select id="sl_mode"><option value="auto">Uygulama önersin</option><option value="manual">Kendim seçeyim</option></select></label>
-    <div id="sl_manual" style="display:none">
-      <div id="sl_list"></div>
-      <div class="row2" style="margin-top:6px"><select id="q_sura" style="flex:1"><option>Yükleniyor…</option></select><input type="number" id="q_ayah" min="1" value="1" style="width:64px"></div>
-      <div id="q_prev" style="background:#111;border-radius:6px;padding:8px;margin:6px 0;font-size:14px"></div>
-      <button class="main" onclick="addAyah()">+ Bu ayeti ekle</button>
+  <details data-sec="slayt" class="app-only" id="slideBox"><summary>Slayt</summary>
+    <div class="card">
+      <label>Slayt gösterisi<input type="checkbox" class="sw" id="sl_enabled"></label>
+      <label>Namaz ekranı ne sıklıkla gelsin<select id="sl_every">
+        <option value="1">Her sayfadan sonra</option><option value="2">2 sayfada bir</option><option value="3">3 sayfada bir</option>
+        <option value="4">4 sayfada bir</option><option value="6">6 sayfada bir</option><option value="0">Sadece vakit yaklaşınca</option></select></label>
+      <label>Namaz ekranı süresi (sn)<input type="number" id="sl_prayerSec" min="5" max="3600"></label>
+      <label>Vakitten önce sabit (dk)<input type="number" id="sl_lockBefore" min="0" max="120"></label>
+      <label>Vakit girince sabit (dk)<input type="number" id="sl_lockAfter" min="0" max="120"></label>
     </div>
-    <button onclick="designPage('ayah')">🎨 Ayet sayfasını tasarla (renk, arka plan, yazı tipi)</button>
-    <div class="hint" style="margin-top:8px">📅 Takvim:</div>
-    <label>Takvim sayfasını slayta ekle<input type="checkbox" id="sl_cal"></label>
-    <button onclick="designPage('cal')">🎨 Takvim sayfasını tasarla</button>
-    <div class="hint" style="margin-top:8px">🌍 Harita:</div>
-    <label>Harita sayfasını slayta ekle<input type="checkbox" id="sl_map"></label>
-    <div id="mapGroups" style="margin:4px 0"></div>
-    <div id="mapSel" style="margin:4px 0"></div>
-    <input type="text" id="mapQ" placeholder="Ülke ara (ör. Fas)" style="width:100%">
-    <div id="mapList" style="max-height:220px;overflow-y:auto;margin-top:4px"></div>
-    <button onclick="designPage('map')">🎨 Harita sayfasını tasarla</button>
-    <div class="hint" style="margin-top:8px">Serbest sayfa:</div>
-    <label>✨ Serbest sayfayı slayta ekle<input type="checkbox" id="sl_custom"></label>
-    <button onclick="designPage('custom')">🎨 Serbest sayfayı tasarla</button>
-    <div class="hint">Ayet sayfasının tasarımı ve arka planı için yukarıdan <b>📖 Ayet sayfası</b>'nı seç.</div>
+    <div class="sub">Sayfaların sırası</div>
+    <div class="hint">↑ ↓ ile sırala, süreyi saniye olarak yaz, göz ile aç/kapat. Tabletin ekranında sağa sola kaydırarak da sayfa değiştirebilirsin.</div>
+    <div id="sl_order"></div>
+    <div class="addrow">
+      <button onclick="document.getElementById('sl_up').click()">🖼️ Resim</button>
+      <button onclick="netOpen('slide')">🌐 İnternetten</button>
+      <button onclick="addOrder('ayah')">📖 Ayet</button>
+      <button onclick="addOrder('cal')">📅 Takvim</button>
+      <button onclick="addOrder('map')">🌍 Harita</button>
+      <button onclick="addOrder('custom')">✨ Serbest</button>
+    </div>
+    <input type="file" id="sl_up" accept="image/*" multiple style="display:none" onchange="addSlideImages(this)">
+    <button class="wide" onclick="playSlides()">▶ Slaytı önizle</button>
+    <div class="sub">Ayetler</div>
+    <div class="card">
+      <label>Hangi ayetler<select id="sl_mode"><option value="auto">Uygulama önersin</option><option value="manual">Kendim seçeyim</option></select></label>
+      <div id="sl_manual" style="display:none">
+        <div id="sl_list"></div>
+        <div class="row2" style="margin-top:6px"><select id="q_sura" style="flex:1"><option>Yükleniyor…</option></select><input type="number" id="q_ayah" min="1" value="1" style="width:64px"></div>
+        <div id="q_prev" style="background:rgba(0,0,0,.25);border-radius:10px;padding:8px;margin:6px 0;font-size:14px"></div>
+        <button class="main" onclick="addAyah()">+ Bu ayeti ekle</button>
+      </div>
+    </div>
+    <div class="sub">Sayfaların tasarımı</div>
+    <div class="addrow">
+      <button onclick="designPage('ayah')">🎨 Ayet</button><button onclick="designPage('cal')">🎨 Takvim</button>
+      <button onclick="designPage('map')">🎨 Harita</button><button onclick="designPage('custom')">🎨 Serbest</button>
+    </div>
   </details>
 
-  <details open id="selBox"><summary>Seçili öğe</summary><div id="props"><div class="hint">Ekranda bir öğeye tıkla.</div></div></details>
+  <details data-sec="harita" class="app-only" id="mapBox"><summary>Harita</summary>
+    <div id="mapGroups" style="margin:4px 0"></div>
+    <div id="mapSel" style="margin:4px 0"></div>
+    <input type="text" id="mapQ" placeholder="🔍 Ülke ara (ör. Fas)" style="width:100%">
+    <div id="mapList" style="max-height:260px;overflow-y:auto;margin-top:4px"></div>
+    <div class="hint">Haritayı slayta eklemek için Slayt → 🌍 Harita.</div>
+    <button class="wide" onclick="designPage('map')">🎨 Harita sayfasının görünümü</button>
+  </details>
 
-  <details open><summary>Ekle</summary>
+  <details data-sec="design" open id="selBox"><summary>Seçili öğe</summary><div id="props"><div class="hint">Ekranda bir öğeye tıkla.</div></div></details>
+
+  <details data-sec="design" open><summary>Ekle</summary>
     <div id="addBtns"></div>
     <button onclick="const l=document.getElementById('iconLib');const o=l.style.display==='none';l.style.display=o?'':'none';this.textContent=(o?'▾':'▸')+' ⭐ İkonlar ('+Object.keys(ICONS).length+')'" id="iconTgl">▸ ⭐ İkonlar</button>
     <div class="icons" id="iconLib" style="display:none"></div>
@@ -187,12 +266,12 @@
     <input type="file" id="upIcon" accept=".svg,.png,image/svg+xml,image/png" style="display:none" onchange="uploadIcon(this)">
   </details>
 
-  <details><summary>Renk teması</summary>
+  <details data-sec="design"><summary>Renk teması</summary>
     <div id="presets"></div>
     <div id="palette"></div>
   </details>
 
-  <details><summary>Arka plan</summary>
+  <details data-sec="design"><summary>Arka plan</summary>
     <div class="hint" id="bgWhich"></div>
     <button onclick="document.getElementById('upBg').click()">🖼️ Arka plan resmi yükle</button>
     <button class="app-only" onclick="netOpen('bg')">🌐 İnternetten arka plan</button>
@@ -208,12 +287,13 @@
     <label>Motif belirginliği <input type="range" id="bgMotifOp" min="0" max="50"><span id="bgMotifOpV" class="hint"></span></label>
   </details>
 
-  <details class="app-only"><summary>🔊 Ezan sesi (internetten)</summary>
-    <div class="hint">Ezan sesini internetten bul, dinle, beğendiğini seç. Telefondan seçmek ve vakitleri açıp kapatmak için "🔔 Ezan" ekranı.</div>
-    <button onclick="netOpen('adhan')">🌐 İnternetten ezan sesi bul</button>
+  <details data-sec="ezan" class="app-only"><summary>Ezan</summary>
+    <div class="hint">Her vakit için ezanı aç/kapat, kendi ses dosyanı seç ya da internetten (Archive.org, Wikimedia) beğendiğin ezanı dinleyip seç.</div>
+    <button class="wide" onclick="Android.openAdhan()">🔔 Vakitleri aç/kapat, telefondan ses seç</button>
+    <button class="wide" onclick="netOpen('adhan')">🌐 İnternetten ezan sesi bul</button>
   </details>
 
-  <details><summary>ℹ️ Hakkında</summary>
+  <details data-sec="hakkinda"><summary>ℹ️ Hakkında</summary>
     <div style="font-size:13px;line-height:1.6">
       <b>Namaz Ekranı</b> <span id="aboutVer"></span><br>
       <b>Byctech</b> tarafından geliştirilmiştir.<br>
@@ -223,7 +303,7 @@
     </div>
   </details>
 
-  <details open><summary>Kaydet</summary>
+  <details data-sec="design" open><summary>Tema dosyası</summary>
     <button class="main web-only" onclick="exportTheme()">📦 tema.json indir</button>
     <button onclick="document.getElementById('imp').click()">📂 tema.json aç</button>
     <input type="file" id="imp" accept=".json" style="display:none" onchange="importTheme(this)">
@@ -233,7 +313,7 @@
   </details>
 </div>
 
-<div id="stage"><div id="frameWrap"><div id="screen"></div></div></div>
+<div id="stage"><div class="stageLbl" id="stageLbl">Önizleme</div><div id="frameWrap"><div id="screen"></div><div id="prevImg"></div><div id="prevOver"></div></div></div>
 <div id="toast"></div>
 
 <script>
@@ -361,14 +441,34 @@ const FONT_CSS = { amiri: "Amiri, 'Noto Naskh Arabic', serif",  sans: "Roboto, A
 // ---------- Durum ----------
 let T = IN_APP ? migrate(JSON.parse(Android.getTheme())) : migrate(loadLocal() || clone(DEFAULT));
 let sel = -1, scale = 1;
-const hist = [];
+const hist = [], fut = [];
 const screen = document.getElementById("screen");
 
 function loadLocal() { try { return JSON.parse(localStorage.getItem("byctech-tema")); } catch (e) { return null; } }
 let saveTimer;
 function saveLocal() { if (IN_APP) return; clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem("byctech-tema", JSON.stringify(T)); } catch (e) { toast("Tarayıcı hafızası doldu, tema.json indirerek kaydet"); } }, 300); }
-function pushHist() { hist.push(JSON.stringify(T)); if (hist.length > 60) hist.shift(); }
-function undo() { if (!hist.length) return; T = JSON.parse(hist.pop()); if (sel >= E().length) sel = -1; changed(true); }
+// Geri al / yinele: tasarım + ayarlar + slayt birlikte
+function snapState() { return JSON.stringify({ T, SET: typeof SET === "undefined" ? null : SET, SL: typeof SL === "undefined" ? null : SL }); }
+function pushHist() { const x = snapState(); if (hist[hist.length - 1] === x) return; hist.push(x); if (hist.length > 40) hist.shift(); fut.length = 0; updUR(); }
+let pend = null, pendT = 0;
+// Her tıklama/değişiklikten önce durumu al; değiştiyse geri alma adımı olsun
+function watchChange(delay) {
+  if (pend === null) pend = snapState();
+  clearTimeout(pendT);
+  pendT = setTimeout(() => { if (pend !== null && snapState() !== pend) { hist.push(pend); if (hist.length > 40) hist.shift(); fut.length = 0; } pend = null; updUR(); }, delay);
+}
+function restoreSnap(x) {
+  const o = JSON.parse(x); T = o.T;
+  if (o.SET) SET = o.SET; if (o.SL) SL = o.SL;
+  if (sel >= E().length) sel = -1;
+  if (IN_APP) { renderAppSettings(); renderExtraSettings(); renderSlides(); }
+  changed(true); updUR();
+}
+function undo() { if (!hist.length) { toast("Geri alınacak bir şey yok"); return; } fut.push(snapState()); restoreSnap(hist.pop()); toast("Geri alındı"); }
+function redo() { if (!fut.length) { toast("Yinelenecek bir şey yok"); return; } hist.push(snapState()); restoreSnap(fut.pop()); toast("Yinelendi"); }
+function updUR() { const u = document.getElementById("undoBtn"), r = document.getElementById("redoBtn"); if (u) { u.disabled = !hist.length; r.disabled = !fut.length; } }
+["click", "change"].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest("#panel,#netBox") && !e.target.closest("#topbar")) watchChange(80); }, true));
+document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#panel")) watchChange(700); }, true);
 function changed(props) { renderStage(); if (props) { renderProps(); renderSide(); } saveLocal(); }
 function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 2500); }
 
@@ -580,7 +680,8 @@ function selectEl(i) {
 
 document.addEventListener("keydown", ev => {
   if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
-  if ((ev.ctrlKey || ev.metaKey) && ev.key === "z") { undo(); ev.preventDefault(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && ev.key === "z") { ev.shiftKey ? redo() : undo(); ev.preventDefault(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && ev.key === "y") { redo(); ev.preventDefault(); return; }
   if (sel < 0) return;
   const e = E()[sel], st = ev.shiftKey ? 10 : 1;
   const mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[ev.key];
@@ -843,7 +944,7 @@ function fit() {
   const st = document.getElementById("stage"), wrap = document.getElementById("frameWrap");
   const W = L().w, H = L().h;
   screen.style.width = W + "px"; screen.style.height = H + "px";
-  scale = Math.min((st.clientWidth - 30) / W, (st.clientHeight - 30) / H, 1);
+  scale = Math.min((st.clientWidth - 40) / W, (st.clientHeight - 70) / H, 1);
   screen.style.transform = `scale(${scale})`;
   wrap.style.width = W * scale + "px"; wrap.style.height = H * scale + "px";
 }
@@ -860,6 +961,68 @@ function setMode() {
   renderSide(); renderStage(); renderProps(); fit();
 }
 
+
+// ---------- Ana menü (kartlar) ----------
+const SV = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const SECTIONS = [
+  { id: "konum", app: 1, t: "Konum ve Vakitler", s: "Şehir, hesaplama", ic: '<path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>', page: "namaz" },
+  { id: "design", t: "Tasarım", s: "Renk, yazı, yerleşim", ic: '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5-1.5-1.5-1.5-3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4-4-7.2-9-7.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/>' },
+  { id: "slayt", app: 1, t: "Slayt", s: "Resim, ayet, sıra", ic: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/>', page: "namaz" },
+  { id: "harita", app: 1, t: "Harita", s: "Gittiğim ülkeler", ic: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', page: "map" },
+  { id: "ezan", app: 1, t: "Ezan", s: "Vakitler ve ses", ic: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/>', page: "namaz" },
+  { id: "uyari", app: 1, t: "Vakit Uyarısı", s: "Vakit çıkmadan haber ver", ic: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>', page: "namaz" },
+  { id: "ekran", app: 1, t: "Ekran ve Parlaklık", s: "Otomatik, gece", ic: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', page: "namaz" },
+  { id: "takvim", app: 1, t: "Takvim", s: "Google Takvim", ic: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', page: "cal" },
+  { id: "kiosk", app: 1, t: "Duvar Modu", s: "Kiosk, ana ekran", ic: '<path d="M3 11l9-7 9 7M5 9.5V21h14V9.5M10 21v-6h4v6"/>', page: "namaz" },
+  { id: "not", app: 1, t: "Not", s: "Kalemle yaz", ic: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', act: () => Android.openNote() },
+  { id: "yedek", app: 1, t: "Yedek", s: "Dışa aktar, geri yükle", ic: '<path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/>', page: "namaz" },
+  { id: "hakkinda", t: "Hakkında", s: "Byctech", ic: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', page: "namaz" },
+];
+let curSec = "";
+function renderCards() {
+  document.getElementById("cards").innerHTML = SECTIONS.filter(c => IN_APP || !c.app).map(c =>
+    `<button class="hc" onclick="openSec('${c.id}')"><span class="circ">${SV(c.ic)}</span>${c.t}<small>${c.s}</small></button>`).join("");
+}
+function openSec(id) {
+  const c = SECTIONS.find(x => x.id === id); if (!c) return;
+  if (c.act) { c.act(); return; }
+  curSec = id;
+  const p = document.getElementById("panel");
+  p.className = "sec-" + id;
+  document.querySelectorAll("#panel [data-sec]").forEach(el => { el.classList.toggle("off", el.dataset.sec !== id); if (el.tagName === "DETAILS") el.open = true; });
+  document.getElementById("topTitle").textContent = c.t;
+  p.scrollTop = 0;
+  hidePrev(); clearTimeout(playT);
+  if (c.page) setPage(c.page); else setMode();
+  if (id === "harita") loadWorld();
+  updatePreviewOverlay();
+}
+function goHome() {
+  curSec = ""; document.getElementById("panel").className = "home";
+  document.getElementById("topTitle").textContent = "Ayarlar";
+  hidePrev(); clearTimeout(playT); setPage("namaz"); updatePreviewOverlay();
+}
+// Sağdaki önizlemenin üstüne: gece karartması ya da vakit uyarısı
+function updatePreviewOverlay() {
+  const o = document.getElementById("prevOver"); if (!o) return;
+  const lbl = document.getElementById("stageLbl");
+  o.style.display = "none"; o.innerHTML = ""; lbl.textContent = "Önizleme";
+  if (!IN_APP || !SET) return;
+  if (curSec === "ekran") {
+    const lv = (SET.night && SET.night.level) || 10;
+    o.style.display = "flex"; o.style.background = `rgba(0,0,0,${((100 - lv) / 100 * 0.92).toFixed(2)})`;
+    lbl.textContent = "Önizleme · gece görünümü (%" + lv + ")";
+  } else if (curSec === "uyari") {
+    const m = (SET.warn && SET.warn.minutes) || 15;
+    o.style.display = "flex"; o.style.background = "rgba(0,0,0,.92)";
+    o.innerHTML = `<div style="color:${colorOf("@accent")};font:bold ${dev === "landscape" ? 44 : 30}px serif;line-height:1.4">⏳ Öğle namazının çıkmasına<br>${m} dakika kaldı<br><br>Kılmadıysan şimdi kıl 🤲</div>`;
+    lbl.textContent = "Önizleme · uyarı ekranı";
+  }
+}
+function designPage(p) { openSec("design"); setPage(p); }
+let savedSnap = "";
+function dirty() { return snapState() !== savedSnap; }
+
 // ---------- Uygulama içi: ayarlar ve kaydet ----------
 function renderAppSettings() {
   document.getElementById("cityCur").innerHTML = `Şu anki konum: <b>${SET.city}</b> (${(+SET.lat).toFixed(4)}, ${(+SET.lon).toFixed(4)})`;
@@ -874,7 +1037,7 @@ function renderExtraSettings() {
   SET.warn = Object.assign({ enabled: false, minutes: 15, sound: "notify", prayers: "1,0,1,1,1,1" }, SET.warn || {});
   SET.auto = Object.assign({ enabled: false, min: 15, max: 100 }, SET.auto || {});
   const we = document.getElementById("w_en"); we.checked = !!SET.warn.enabled; we.onchange = () => SET.warn.enabled = we.checked;
-  const wm = document.getElementById("w_min"); wm.value = SET.warn.minutes; wm.onchange = () => SET.warn.minutes = +wm.value || 15;
+  const wm = document.getElementById("w_min"); wm.value = SET.warn.minutes; wm.onchange = wm.oninput = () => { SET.warn.minutes = +wm.value || 15; updatePreviewOverlay(); };
   const ws = document.getElementById("w_sound"); ws.value = SET.warn.sound; ws.onchange = () => SET.warn.sound = ws.value;
   const wp = SET.warn.prayers.split(",");
   document.getElementById("w_pr").innerHTML = ["Sabah", "", "Öğle", "İkindi", "Akşam", "Yatsı"].map((n, i) => n ? `<label>${n}<input type="checkbox" data-i="${i}" ${wp[i] !== "0" ? "checked" : ""}></label>` : "").join("");
@@ -883,8 +1046,10 @@ function renderExtraSettings() {
   for (const [id, k] of [["a_min", "min"], ["a_max", "max"]]) { const el = document.getElementById(id); el.value = SET.auto[k]; el.onchange = () => SET.auto[k] = +el.value || 0; }
   const ne = document.getElementById("n_en"); ne.checked = !!SET.night.enabled; ne.onchange = () => SET.night.enabled = ne.checked;
   for (const [id, k] of [["n_after", "afterIsha"], ["n_before", "beforeImsak"], ["n_level", "level"]]) {
-    const el = document.getElementById(id); el.value = SET.night[k]; el.onchange = () => SET.night[k] = +el.value || 0;
+    const el = document.getElementById(id); el.value = SET.night[k];
+    el.onchange = el.oninput = () => { SET.night[k] = +el.value || 0; if (k === "level") document.getElementById("n_levelV").textContent = "%" + el.value; updatePreviewOverlay(); };
   }
+  document.getElementById("n_levelV").textContent = "%" + SET.night.level;
   const kp = document.getElementById("k_pin"); kp.checked = !!SET.kioskPin; kp.onchange = () => SET.kioskPin = kp.checked;
 }
 function testCal() {
@@ -917,41 +1082,111 @@ function pickCity(i) {
 }
 // ---------- Slayt ayarları ----------
 let SL = null;
-function renderSlides() {
-  for (const k of ["enabled"]) { const c = document.getElementById("sl_" + k); c.checked = !!SL[k]; c.onchange = () => SL[k] = c.checked; }
-  const ay = document.getElementById("sl_ayah"); ay.checked = !!SL.ayahEnabled; ay.onchange = () => SL.ayahEnabled = ay.checked;
+const ORDER_INFO = { ayah: ["📖", "Ayet", "ayahSec"], cal: ["📅", "Takvim", "calSec"], map: ["🌍", "Harita", "mapSec"], custom: ["✨", "Serbest sayfa", "customSec"], img: ["🖼️", "Resim", "imageSec"] };
+function migrateSlides() {
   for (const k of ["imageSec", "ayahSec", "mapSec", "customSec", "calSec"]) if (SL[k] == null) SL[k] = SL.slideSec || 15;
-  for (const k of ["prayerSec", "imageSec", "ayahSec", "mapSec", "customSec", "calSec", "lockBefore", "lockAfter"]) { const n = document.getElementById("sl_" + k); n.value = SL[k]; n.onchange = () => SL[k] = +n.value || 0; }
-  const sty = document.getElementById("sl_style"); sty.value = SL.ayahStyle || "separate"; sty.onchange = () => SL.ayahStyle = sty.value;
   if (SL.ayahStyle === "onImage") SL.ayahStyle = "separate";
+  if (Array.isArray(SL.order)) return;
+  // Eski düzenden sıra listesi oluştur: resim, ayet, resim, ayet… + takvim/harita/serbest araya
+  const o = [], specials = [];
+  if (SL.calEnabled) specials.push("cal"); if (SL.mapEnabled) specials.push("map"); if (SL.customEnabled) specials.push("custom");
+  const ay = SL.ayahEnabled !== false;
+  SL.images.forEach((im, k) => {
+    o.push({ t: "img", f: im.file, sec: SL.imageSec, on: true });
+    if (ay) o.push({ t: "ayah", sec: SL.ayahSec, on: true });
+    if (specials.length && k < specials.length) o.push({ t: specials[k], sec: SL[ORDER_INFO[specials[k]][2]], on: true });
+  });
+  if (!SL.images.length && ay) o.push({ t: "ayah", sec: SL.ayahSec, on: true });
+  specials.slice(SL.images.length).forEach(t => o.push({ t, sec: SL[ORDER_INFO[t][2]], on: true }));
+  SL.order = o;
+  SL.prayerEvery = SL.ayahStyle === "chain" ? 2 : 1;
+}
+function renderSlides() {
+  migrateSlides();
+  const en = document.getElementById("sl_enabled"); en.checked = !!SL.enabled; en.onchange = () => SL.enabled = en.checked;
+  const ev = document.getElementById("sl_every"); ev.value = String(SL.prayerEvery ?? 1); ev.onchange = () => SL.prayerEvery = +ev.value;
+  for (const k of ["prayerSec", "lockBefore", "lockAfter"]) { const n = document.getElementById("sl_" + k); n.value = SL[k]; n.onchange = () => SL[k] = +n.value || 0; }
   if (!Array.isArray(SL.mapCountries)) SL.mapCountries = [];
   if (!Array.isArray(SL.mapGroups) || !SL.mapGroups.length)
     SL.mapGroups = [{ name: "Ailecek gittiğim", color: "#FF3B30", countries: SL.mapCountries.slice() },
       { name: "Yalnız gittiğim", color: "#FFCC00", countries: [] },
       { name: "Gitmeyi planladığım", color: "#34C759", countries: [] }];
-  // v0.10'daki iki gruplu düzeni üç gruba çevir (ülkeler korunur)
   if (SL.mapGroups.length === 2 && SL.mapGroups[0].name === "Gittiğim" && SL.mapGroups[1].name === "Gideceğim") {
     SL.mapGroups[0].name = "Ailecek gittiğim";
     SL.mapGroups[1].name = "Gitmeyi planladığım";
     SL.mapGroups.splice(1, 0, { name: "Yalnız gittiğim", color: "#FFCC00", countries: [] });
   }
   syncMapCountries();
-  const mp = document.getElementById("sl_map"); mp.checked = !!SL.mapEnabled; mp.onchange = () => { SL.mapEnabled = mp.checked; if (mp.checked) loadWorld(); };
   document.getElementById("mapQ").oninput = renderMapPicker;
-  if (SL.mapEnabled || SL.mapCountries.length) loadWorld();
   renderMapPicker();
-  const ca = document.getElementById("sl_cal"); ca.checked = !!SL.calEnabled; ca.onchange = () => SL.calEnabled = ca.checked;
-  const cu = document.getElementById("sl_custom"); cu.checked = !!SL.customEnabled; cu.onchange = () => SL.customEnabled = cu.checked;
   const md = document.getElementById("sl_mode"); md.value = SL.ayahMode; md.onchange = () => { SL.ayahMode = md.value; renderSlides(); };
-  document.getElementById("sl_imgs").innerHTML = SL.images.map((im, i) =>
-    `<div style="position:relative"><img src="${im.thumb}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px"><button style="position:absolute;top:0;right:0;padding:2px 6px" onclick="SL.images.splice(${i},1);renderSlides()">✖</button></div>`).join("") || '<div class="hint" style="grid-column:1/-1">Henüz resim yok</div>';
   const manual = SL.ayahMode === "manual";
   document.getElementById("sl_manual").style.display = manual ? "block" : "none";
   if (manual) {
     loadQuran();
     document.getElementById("sl_list").innerHTML = SL.manual.map((a, i) =>
-      `<div class="row2" style="justify-content:space-between;border-bottom:1px solid #333;padding:3px 0"><span style="font-size:12px">📖 ${a.ref}</span><button onclick="SL.manual.splice(${i},1);renderSlides()">✖</button></div>`).join("") || '<div class="hint">Henüz ayet seçilmedi</div>';
+      `<div class="row2" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:3px 0"><span style="font-size:13px">📖 ${a.ref}</span><button onclick="SL.manual.splice(${i},1);renderSlides()">✖</button></div>`).join("") || '<div class="hint">Henüz ayet seçilmedi</div>';
   }
+  renderOrder();
+}
+function syncSlideFlags() {
+  const has = t => SL.order.some(x => x.t === t && x.on);
+  SL.calEnabled = has("cal"); SL.mapEnabled = has("map"); SL.customEnabled = has("custom"); SL.ayahEnabled = has("ayah");
+  // Sırada olmayan resimleri listeden çıkar (dosyaları kaydedince silinir)
+  const used = new Set(SL.order.filter(x => x.t === "img").map(x => x.f));
+  SL.images = SL.images.filter(im => used.has(im.file));
+}
+function renderOrder() {
+  syncSlideFlags();
+  const thumbs = {}; SL.images.forEach(im => thumbs[im.file] = im.thumb);
+  const box = document.getElementById("sl_order");
+  box.innerHTML = SL.order.map((x, i) => {
+    const inf = ORDER_INFO[x.t] || ["?", x.t];
+    const th = x.t === "img" && thumbs[x.f] ? `<img class="th" src="${thumbs[x.f]}">` : `<div class="th">${inf[0]}</div>`;
+    return `<div class="orow ${x.on ? "" : "off"}"><span class="n">${i + 1}</span>${th}
+      <div class="nm"><b>${inf[1]}</b></div>
+      <input type="number" min="3" max="3600" value="${x.sec}" onchange="SL.order[${i}].sec=Math.max(3,+this.value||15);renderOrder()"><span class="hint">sn</span>
+      <button onclick="moveOrder(${i},-1)" ${i ? "" : "disabled"}>↑</button><button onclick="moveOrder(${i},1)" ${i < SL.order.length - 1 ? "" : "disabled"}>↓</button>
+      <button onclick="SL.order[${i}].on=!SL.order[${i}].on;renderOrder()" title="Aç/kapat">${x.on ? "👁" : "🚫"}</button>
+      <button onclick="previewOrder(${i})" title="Önizle">▶</button>
+      <button onclick="SL.order.splice(${i},1);renderOrder()" title="Sil">🗑</button></div>`;
+  }).join("") || '<div class="hint">Sıra boş. Aşağıdan sayfa ekle.</div>';
+}
+function moveOrder(i, d) { const o = SL.order, j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; renderOrder(); }
+function addOrder(t, f) {
+  const it = { t, sec: SL[ORDER_INFO[t][2]] || 15, on: true }; if (f) it.f = f;
+  SL.order.push(it); renderOrder();
+  if (t === "map") loadWorld();
+  if (!f) toast(ORDER_INFO[t][1] + " sıraya eklendi");
+}
+function addImgItem(name, thumb) { SL.images.push({ file: name, thumb }); addOrder("img", name); }
+// ---------- Önizleme (sağdaki ekranda) ----------
+function hidePrev() { document.getElementById("prevImg").style.display = "none"; }
+function previewOrder(i) {
+  const x = SL.order[i]; if (!x) return;
+  hidePrev();
+  if (x.t === "img") {
+    const im = SL.images.find(m => m.file === x.f);
+    const p = document.getElementById("prevImg"); p.style.backgroundImage = `url(${im ? im.thumb : ""})`; p.style.display = "block";
+    document.getElementById("stageLbl").textContent = "Önizleme · Resim " + (i + 1);
+    return;
+  }
+  setPage(x.t); document.getElementById("stageLbl").textContent = "Önizleme · " + ORDER_INFO[x.t][1];
+}
+let playT = 0;
+function playSlides() {
+  clearTimeout(playT);
+  const seq = [], every = SL.prayerEvery ?? 1; let n = 0;
+  SL.order.forEach((x, i) => { if (!x.on) return; if (every > 0 && n % every === 0) seq.push(-1); seq.push(i); n++; });
+  if (!seq.length) { toast("Sırada açık sayfa yok"); return; }
+  let k = 0;
+  const step = () => {
+    if (k >= seq.length || !document.getElementById("panel").classList.contains("sec-slayt")) { hidePrev(); setPage("namaz"); document.getElementById("stageLbl").textContent = "Önizleme"; return; }
+    const i = seq[k++];
+    if (i < 0) { hidePrev(); setPage("namaz"); document.getElementById("stageLbl").textContent = "▶ Namaz ekranı"; } else previewOrder(i);
+    playT = setTimeout(step, 1600);
+  };
+  toast("Hızlı önizleme (her sayfa 1,6 sn)"); step();
 }
 // ---------- İnternetten resim / ses ----------
 let netTarget = "", netItems = [], netPicked = new Set(), netSeq = 0;
@@ -1078,7 +1313,7 @@ async function applyNetImage(dataUrl) {
     if (!name) throw new Error("kaydedilemedi");
     const t = document.createElement("canvas"), tk = 160 / Math.max(img.width, img.height);
     t.width = Math.round(img.width * tk); t.height = Math.round(img.height * tk); t.getContext("2d").drawImage(img, 0, 0, t.width, t.height);
-    SL.images.push({ file: name, thumb: t.toDataURL("image/jpeg", 0.7) });
+    addImgItem(name, t.toDataURL("image/jpeg", 0.7));
   }
 }
 async function netAddSelected() {
@@ -1095,7 +1330,7 @@ async function netFromUrl() {
   if (!r.ok) { toast("İndirilemedi: " + r.error); return; }
   try { await applyNetImage(r.data); if (netTarget === "slide") renderSlides(); netClose(); } catch (e) { toast("Bu bir resim değil gibi"); }
 }
-function designPage(p) {
+function designPageOld(p) {
   setPage(p);
   document.getElementById("panel").scrollTop = 0;
   toast("Öğeye dokunup rengini, yazı tipini değiştir; arka plan için 'Arka plan' bölümü");
@@ -1153,10 +1388,10 @@ async function addSlideImages(input) {
       const t = document.createElement("canvas"), tk = 160 / Math.max(img.width, img.height);
       t.width = Math.round(img.width * tk); t.height = Math.round(img.height * tk);
       t.getContext("2d").drawImage(img, 0, 0, t.width, t.height);
-      SL.images.push({ file: name, thumb: t.toDataURL("image/jpeg", 0.7) });
+      addImgItem(name, t.toDataURL("image/jpeg", 0.7));
     } catch (e) { toast("Resim açılamadı"); }
   }
-  renderSlides(); toast(files.length + " resim eklendi");
+  renderOrder(); toast(files.length + " resim eklendi");
 }
 let quranLoading = false;
 function loadQuran() {
@@ -1195,8 +1430,9 @@ function addAyah() {
 async function appSave() {
   try {
     const out = await buildExport();
+    syncSlideFlags();
     const res = Android.save(JSON.stringify(out), JSON.stringify(SET), JSON.stringify(SL));
-    if (res !== "ok") alert("Kaydedilemedi: " + res);
+    if (res !== "ok") alert("Kaydedilemedi: " + res); else { savedSnap = snapState(); toast("✅ Kaydedildi"); }
   } catch (err) { alert("Kaydedilemedi: " + err); }
 }
 setInterval(() => { const n = now(); screen.querySelectorAll(".hm").forEach(x => x.textContent = n.hm); screen.querySelectorAll(".ss").forEach(x => x.textContent = n.s);
@@ -1214,7 +1450,7 @@ if (IN_APP) {
 }
 document.getElementById("aboutYear").textContent = new Date().getFullYear();
 if (IN_APP) { try { const v = JSON.parse(Android.getInfo()).version; if (v) document.getElementById("aboutVer").textContent = "v" + v; } catch (e) {} }
-buildStatic(); setMode();
+buildStatic(); renderCards(); setMode(); savedSnap = snapState(); updUR();
 </script>
 <div id="netBox">
   <div style="display:flex;gap:6px;align-items:center"><b id="netTitle" style="flex:1">🌐 İnternetten</b><button onclick="netClose()">✖ Kapat</button></div>
