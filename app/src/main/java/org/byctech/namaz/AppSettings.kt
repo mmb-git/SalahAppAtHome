@@ -29,6 +29,13 @@ class AppSettings(context: Context) {
     val nightAfterIsha: Int get() = p.getInt("night_after", 60)
     val nightBeforeImsak: Int get() = p.getInt("night_before", 30)
     val nightLevel: Int get() = p.getInt("night_level", 10)
+    val warnEnabled: Boolean get() = p.getBoolean("warn_enabled", false)
+    val warnMinutes: Int get() = p.getInt("warn_min", 15)
+    val warnSound: String get() = p.getString("warn_sound", "notify") ?: "notify"
+    val warnPrayers: String get() = p.getString("warn_prayers", "1,0,1,1,1,1") ?: "1,0,1,1,1,1"
+    val autoBright: Boolean get() = p.getBoolean("auto_bright", false)
+    val autoMin: Int get() = p.getInt("auto_min", 15)
+    val autoMax: Int get() = p.getInt("auto_max", 100)
 
     /** Kiosk: uygulamayı ekrana sabitle */
     val kioskPin: Boolean get() = p.getBoolean("kiosk_pin", false)
@@ -76,6 +83,8 @@ class AppSettings(context: Context) {
                 .put("beforeImsak", nightBeforeImsak)
                 .put("level", nightLevel)
         )
+        .put("warn", JSONObject().put("enabled", warnEnabled).put("minutes", warnMinutes).put("sound", warnSound).put("prayers", warnPrayers))
+        .put("auto", JSONObject().put("enabled", autoBright).put("min", autoMin).put("max", autoMax))
         .put("kioskPin", kioskPin)
         .toString()
 
@@ -96,6 +105,13 @@ class AppSettings(context: Context) {
             .putInt("night_before", n.optInt("beforeImsak", 30))
             .putInt("night_level", n.optInt("level", 10).coerceIn(1, 100))
             .putBoolean("kiosk_pin", o.optBoolean("kioskPin", false))
+            .putBoolean("warn_enabled", (o.optJSONObject("warn") ?: JSONObject()).optBoolean("enabled", false))
+            .putInt("warn_min", (o.optJSONObject("warn") ?: JSONObject()).optInt("minutes", 15).coerceIn(1, 120))
+            .putString("warn_sound", (o.optJSONObject("warn") ?: JSONObject()).optString("sound", "notify"))
+            .putString("warn_prayers", (o.optJSONObject("warn") ?: JSONObject()).optString("prayers", "1,0,1,1,1,1"))
+            .putBoolean("auto_bright", (o.optJSONObject("auto") ?: JSONObject()).optBoolean("enabled", false))
+            .putInt("auto_min", (o.optJSONObject("auto") ?: JSONObject()).optInt("min", 15).coerceIn(1, 100))
+            .putInt("auto_max", (o.optJSONObject("auto") ?: JSONObject()).optInt("max", 100).coerceIn(1, 100))
             .commit()
     }
 

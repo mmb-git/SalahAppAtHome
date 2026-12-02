@@ -7,8 +7,8 @@
 <style>
   @font-face { font-family: Amiri; src: url("fonts/Amiri-Regular.ttf"); }
   * { box-sizing: border-box; }
-  .mapdot { position:absolute; border-radius:50%; box-shadow:0 0 0 0 rgba(255,59,48,.7); animation:pulse 1.6s infinite; border:2px solid #fff; }
-  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(255,59,48,.7) } 100% { box-shadow:0 0 0 22px rgba(255,59,48,0) } }
+  .mapdot { position:absolute; border-radius:50%; animation:pulse 1.6s infinite; border:2px solid #fff; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 currentColor } 100% { box-shadow:0 0 0 22px transparent } }
   #netBox { position:fixed; inset:0; background:#000c; z-index:99; display:none; flex-direction:column; padding:14px; color:#eee; }
   #netBox.on { display:flex; }
   #netRes { flex:1; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin-top:8px; align-content:start; }
@@ -73,7 +73,7 @@
 <div id="panel">
   <div class="app-only appbar"><button class="main" onclick="appSave()">💾 Kaydet</button><button onclick="Android.openAdhan()">🔔 Ezan</button><button onclick="Android.openCalendar()">📅 Takvim</button><button onclick="Android.openNote()">✏️ Not</button><button onclick="if(confirm('Değişiklikler kaydedilmeden çıkılsın mı?'))Android.close()">✖ Vazgeç</button></div>
   <h1>🎨 Byctech · Namaz Ekranı</h1>
-  <div class="modes"><button id="p_namaz" onclick="setPage('namaz')">🕌 Namaz sayfası</button><button id="p_ayah" onclick="setPage('ayah')">📖 Ayet sayfası</button><button id="p_custom" onclick="setPage('custom')">✨ Serbest</button><button id="p_map" onclick="setPage('map')">🌍 Harita</button></div>
+  <div class="modes"><button id="p_namaz" onclick="setPage('namaz')">🕌 Namaz sayfası</button><button id="p_ayah" onclick="setPage('ayah')">📖 Ayet sayfası</button><button id="p_custom" onclick="setPage('custom')">✨ Serbest</button><button id="p_map" onclick="setPage('map')">🌍 Harita</button><button id="p_cal" onclick="setPage('cal')">📅 Takvim</button></div>
   <div class="modes"><button id="m_landscape" onclick="setDev('landscape')">🖥 Tablet (yatay)</button><button id="m_portrait" onclick="setDev('portrait')">📱 Telefon (dikey)</button></div>
   <div class="hint">Öğeleri fareyle sürükle, sağ alt köşedeki mavi kareden büyüt. Ok tuşları: 1 px (Shift: 10 px). Delete: sil. Ctrl+Z: geri al.</div>
 
@@ -96,6 +96,21 @@
     <input type="text" id="calUrl" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" style="width:100%;margin:6px 0">
     <div class="row2"><button onclick="testCal()">🔍 Dene</button><span id="calRes" class="hint"></span></div>
     <div class="hint">Namaz ekranına takvimi koymak için yukarıda <b>Ekle → Aylık takvim / Yaklaşan etkinlikler</b>.</div>
+  </details>
+
+  <details class="app-only"><summary>⏳ Vakit çıkıyor uyarısı</summary>
+    <label>Uyarı açık<input type="checkbox" id="w_en"></label>
+    <label>Vaktin çıkmasına kaç dk kala<input type="number" id="w_min" min="1" max="120"></label>
+    <label>Ses<select id="w_sound"><option value="notify">Bildirim sesi</option><option value="beep">Bip</option><option value="none">Sessiz</option></select></label>
+    <div id="w_pr"></div>
+    <div class="hint">Ekranda büyük bir yazı çıkar: "Öğle namazının çıkmasına 15 dakika kaldı, kılmadıysan şimdi kıl". Dokununca kapanır. Sabah namazı güneş doğunca, yatsı imsakta çıkar.</div>
+  </details>
+
+  <details class="app-only"><summary>☀️ Otomatik parlaklık</summary>
+    <label>Ortam ışığına göre ayarla<input type="checkbox" id="a_en"></label>
+    <label>Karanlıkta en az (%)<input type="number" id="a_min" min="1" max="100"></label>
+    <label>Aydınlıkta en çok (%)<input type="number" id="a_max" min="1" max="100"></label>
+    <div class="hint">Tabletin ışık sensörünü kullanır: oda aydınlıkken ekran parlar, karardıkça kısılır. Gece karartması açıksa gece o geçerlidir.</div>
   </details>
 
   <details class="app-only"><summary>Gece karartma</summary>
@@ -127,6 +142,7 @@
     <label>Ayet süresi (sn)<input type="number" id="sl_ayahSec" min="3" max="3600"></label>
     <label>Harita süresi (sn)<input type="number" id="sl_mapSec" min="3" max="3600"></label>
     <label>Serbest sayfa süresi (sn)<input type="number" id="sl_customSec" min="3" max="3600"></label>
+    <label>Takvim süresi (sn)<input type="number" id="sl_calSec" min="3" max="3600"></label>
     <label>Vakitten önce sabit (dk)<input type="number" id="sl_lockBefore" min="0" max="120"></label>
     <label>Vakit girince sabit (dk)<input type="number" id="sl_lockAfter" min="0" max="120"></label>
     <div class="hint" style="margin-top:8px">Resimler:</div>
@@ -145,8 +161,12 @@
       <button class="main" onclick="addAyah()">+ Bu ayeti ekle</button>
     </div>
     <button onclick="designPage('ayah')">🎨 Ayet sayfasını tasarla (renk, arka plan, yazı tipi)</button>
+    <div class="hint" style="margin-top:8px">📅 Takvim:</div>
+    <label>Takvim sayfasını slayta ekle<input type="checkbox" id="sl_cal"></label>
+    <button onclick="designPage('cal')">🎨 Takvim sayfasını tasarla</button>
     <div class="hint" style="margin-top:8px">🌍 Harita:</div>
     <label>Harita sayfasını slayta ekle<input type="checkbox" id="sl_map"></label>
+    <div id="mapGroups" style="margin:4px 0"></div>
     <div id="mapSel" style="margin:4px 0"></div>
     <input type="text" id="mapQ" placeholder="Ülke ara (ör. Fas)" style="width:100%">
     <div id="mapList" style="max-height:220px;overflow-y:auto;margin-top:4px"></div>
@@ -161,8 +181,8 @@
 
   <details open><summary>Ekle</summary>
     <div id="addBtns"></div>
-    <div class="hint" style="margin-top:6px">İkonlar:</div>
-    <div class="icons" id="iconLib"></div>
+    <button onclick="const l=document.getElementById('iconLib');const o=l.style.display==='none';l.style.display=o?'':'none';this.textContent=(o?'▾':'▸')+' ⭐ İkonlar ('+Object.keys(ICONS).length+')'" id="iconTgl">▸ ⭐ İkonlar</button>
+    <div class="icons" id="iconLib" style="display:none"></div>
     <button onclick="document.getElementById('upIcon').click()">📂 Kendi ikonunu yükle (SVG/PNG)</button>
     <input type="file" id="upIcon" accept=".svg,.png,image/svg+xml,image/png" style="display:none" onchange="uploadIcon(this)">
   </details>
@@ -217,9 +237,9 @@
 <div id="toast"></div>
 
 <script>
-const DEFAULT = {"version": 2, "palette": {"bg": "#0B1712", "accent": "#D4AF37", "text": "#F2F2F2", "muted": "#9AA8A0", "rowText": "#F2F2F2", "rowNext": "#D4AF37", "rowCurrentBg": "#D4AF37", "rowCurrentText": "#0B1712"}, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.08}, "layouts": {"landscape": {"w": 1280, "h": 800, "elements": [{"type": "city", "x": 40, "y": 140, "w": 620, "h": 40, "size": 28, "color": "@accent", "font": "sans", "bold": false, "align": "center", "text": ""}, {"type": "clock", "x": 40, "y": 185, "w": 620, "h": 150, "size": 120, "color": "@text", "font": "sans", "bold": true, "align": "center", "secondsSize": 40, "secondsColor": "@muted"}, {"type": "date", "x": 40, "y": 340, "w": 620, "h": 40, "size": 28, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "hijri", "x": 40, "y": 385, "w": 620, "h": 36, "size": 26, "color": "@accent", "font": "sans", "bold": false, "align": "center"}, {"type": "line", "x": 240, "y": 445, "w": 220, "h": 2, "color": "@accent"}, {"type": "nextLabel", "x": 40, "y": 470, "w": 620, "h": 36, "size": 26, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "countdown", "x": 40, "y": 510, "w": 620, "h": 95, "size": 72, "color": "@accent", "font": "mono", "bold": true, "align": "center"}, {"type": "status", "x": 40, "y": 615, "w": 620, "h": 28, "size": 18, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "prayers", "x": 690, "y": 24, "w": 566, "h": 752, "orientation": "vertical", "nameSize": 40, "timeSize": 46, "padding": 28, "gap": 8, "radius": 14, "font": "sans", "nameBold": false, "timeBold": true, "rowText": "@rowText", "nextText": "@rowNext", "currentBg": "@rowCurrentBg", "currentText": "@rowCurrentText"}]}, "portrait": {"w": 450, "h": 900, "elements": [{"type": "city", "x": 20, "y": 70, "w": 410, "h": 34, "size": 24, "color": "@accent", "text": "", "font": "sans", "bold": false, "align": "center"}, {"type": "clock", "x": 20, "y": 108, "w": 410, "h": 120, "size": 96, "color": "@text", "font": "sans", "bold": true, "align": "center", "secondsSize": 30, "secondsColor": "@muted"}, {"type": "date", "x": 20, "y": 232, "w": 410, "h": 32, "size": 22, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "hijri", "x": 20, "y": 268, "w": 410, "h": 30, "size": 21, "color": "@accent", "font": "sans", "bold": false, "align": "center"}, {"type": "line", "x": 125, "y": 318, "w": 200, "h": 2, "color": "@accent"}, {"type": "nextLabel", "x": 20, "y": 338, "w": 410, "h": 30, "size": 21, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "countdown", "x": 20, "y": 372, "w": 410, "h": 76, "size": 58, "color": "@accent", "font": "mono", "bold": true, "align": "center"}, {"type": "prayers", "x": 24, "y": 470, "w": 402, "h": 390, "orientation": "vertical", "nameSize": 30, "timeSize": 34, "padding": 22, "gap": 6, "radius": 12, "font": "sans", "nameBold": false, "timeBold": true, "rowText": "@rowText", "nextText": "@rowNext", "currentBg": "@rowCurrentBg", "currentText": "@rowCurrentText"}, {"type": "status", "x": 20, "y": 866, "w": 410, "h": 22, "size": 14, "color": "@muted", "font": "sans", "bold": false, "align": "center"}]}, "ayahLandscape": {"w": 1280, "h": 800, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "stars", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "ayahArabic", "x": 80, "y": 110, "w": 1120, "h": 330, "size": 58, "color": "@text", "font": "amiri", "bold": false, "align": "center"}, {"type": "line", "x": 540, "y": 470, "w": 200, "h": 2, "color": "@accent"}, {"type": "ayahTurkish", "x": 100, "y": 500, "w": 1080, "h": 200, "size": 32, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "ayahRef", "x": 100, "y": 715, "w": 1080, "h": 40, "size": 24, "color": "@accent", "font": "sans", "bold": false, "align": "center"}]}, "ayahPortrait": {"w": 450, "h": 900, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "stars", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "ayahArabic", "x": 24, "y": 110, "w": 402, "h": 380, "size": 40, "color": "@text", "font": "amiri", "bold": false, "align": "center"}, {"type": "line", "x": 145, "y": 515, "w": 160, "h": 2, "color": "@accent"}, {"type": "ayahTurkish", "x": 24, "y": 540, "w": 402, "h": 270, "size": 22, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "ayahRef", "x": 24, "y": 825, "w": 402, "h": 34, "size": 18, "color": "@accent", "font": "sans", "bold": false, "align": "center"}]}, "customLandscape": {"w": 1280, "h": 800, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "text", "x": 140, "y": 330, "w": 1000, "h": 140, "size": 56, "color": "@text", "font": "serif", "bold": false, "align": "center", "text": "Serbest sayfa"}]}, "customPortrait": {"w": 450, "h": 900, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "text", "x": 25, "y": 380, "w": 400, "h": 140, "size": 36, "color": "@text", "font": "serif", "bold": false, "align": "center", "text": "Serbest sayfa"}]}, "mapLandscape": {"w": 1280, "h": 800, "background": {"color": "#06121E", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "worldmap", "x": 0, "y": 0, "w": 1280, "h": 800, "landColor": "#2F5D50", "visitedColor": "@accent", "borderColor": "#0E2438", "dotColor": "#FF3B30", "dotSize": 10, "fillVisited": true, "zoomVisited": true, "grid": true, "oceanColor": "#0E2438"}, {"type": "text", "x": 30, "y": 20, "w": 700, "h": 60, "size": 38, "color": "@accent", "font": "serif", "bold": true, "align": "left", "text": "Gittiğim ülkeler"}]}, "mapPortrait": {"w": 450, "h": 900, "background": {"color": "#06121E", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "worldmap", "x": 0, "y": 0, "w": 450, "h": 900, "landColor": "#2F5D50", "visitedColor": "@accent", "borderColor": "#0E2438", "dotColor": "#FF3B30", "dotSize": 7, "fillVisited": true, "zoomVisited": true, "grid": true, "oceanColor": "#0E2438"}, {"type": "text", "x": 20, "y": 30, "w": 410, "h": 50, "size": 30, "color": "@accent", "font": "serif", "bold": true, "align": "center", "text": "Gittiğim ülkeler"}]}}};
+const DEFAULT = {"version": 2, "palette": {"bg": "#0B1712", "accent": "#D4AF37", "text": "#F2F2F2", "muted": "#9AA8A0", "rowText": "#F2F2F2", "rowNext": "#D4AF37", "rowCurrentBg": "#D4AF37", "rowCurrentText": "#0B1712"}, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.08}, "layouts": {"landscape": {"w": 1280, "h": 800, "elements": [{"type": "city", "x": 40, "y": 140, "w": 620, "h": 40, "size": 28, "color": "@accent", "font": "sans", "bold": false, "align": "center", "text": ""}, {"type": "clock", "x": 40, "y": 185, "w": 620, "h": 150, "size": 120, "color": "@text", "font": "sans", "bold": true, "align": "center", "secondsSize": 40, "secondsColor": "@muted"}, {"type": "date", "x": 40, "y": 340, "w": 620, "h": 40, "size": 28, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "hijri", "x": 40, "y": 385, "w": 620, "h": 36, "size": 26, "color": "@accent", "font": "sans", "bold": false, "align": "center"}, {"type": "line", "x": 240, "y": 445, "w": 220, "h": 2, "color": "@accent"}, {"type": "nextLabel", "x": 40, "y": 470, "w": 620, "h": 36, "size": 26, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "countdown", "x": 40, "y": 510, "w": 620, "h": 95, "size": 72, "color": "@accent", "font": "mono", "bold": true, "align": "center"}, {"type": "status", "x": 40, "y": 615, "w": 620, "h": 28, "size": 18, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "prayers", "x": 690, "y": 24, "w": 566, "h": 752, "orientation": "vertical", "nameSize": 40, "timeSize": 46, "padding": 28, "gap": 8, "radius": 14, "font": "sans", "nameBold": false, "timeBold": true, "rowText": "@rowText", "nextText": "@rowNext", "currentBg": "@rowCurrentBg", "currentText": "@rowCurrentText"}]}, "portrait": {"w": 450, "h": 900, "elements": [{"type": "city", "x": 20, "y": 70, "w": 410, "h": 34, "size": 24, "color": "@accent", "text": "", "font": "sans", "bold": false, "align": "center"}, {"type": "clock", "x": 20, "y": 108, "w": 410, "h": 120, "size": 96, "color": "@text", "font": "sans", "bold": true, "align": "center", "secondsSize": 30, "secondsColor": "@muted"}, {"type": "date", "x": 20, "y": 232, "w": 410, "h": 32, "size": 22, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "hijri", "x": 20, "y": 268, "w": 410, "h": 30, "size": 21, "color": "@accent", "font": "sans", "bold": false, "align": "center"}, {"type": "line", "x": 125, "y": 318, "w": 200, "h": 2, "color": "@accent"}, {"type": "nextLabel", "x": 20, "y": 338, "w": 410, "h": 30, "size": 21, "color": "@muted", "font": "sans", "bold": false, "align": "center"}, {"type": "countdown", "x": 20, "y": 372, "w": 410, "h": 76, "size": 58, "color": "@accent", "font": "mono", "bold": true, "align": "center"}, {"type": "prayers", "x": 24, "y": 470, "w": 402, "h": 390, "orientation": "vertical", "nameSize": 30, "timeSize": 34, "padding": 22, "gap": 6, "radius": 12, "font": "sans", "nameBold": false, "timeBold": true, "rowText": "@rowText", "nextText": "@rowNext", "currentBg": "@rowCurrentBg", "currentText": "@rowCurrentText"}, {"type": "status", "x": 20, "y": 866, "w": 410, "h": 22, "size": 14, "color": "@muted", "font": "sans", "bold": false, "align": "center"}]}, "ayahLandscape": {"w": 1280, "h": 800, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "stars", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "ayahArabic", "x": 80, "y": 110, "w": 1120, "h": 330, "size": 58, "color": "@text", "font": "amiri", "bold": false, "align": "center"}, {"type": "line", "x": 540, "y": 470, "w": 200, "h": 2, "color": "@accent"}, {"type": "ayahTurkish", "x": 100, "y": 500, "w": 1080, "h": 200, "size": 32, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "ayahRef", "x": 100, "y": 715, "w": 1080, "h": 40, "size": 24, "color": "@accent", "font": "sans", "bold": false, "align": "center"}]}, "ayahPortrait": {"w": 450, "h": 900, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "stars", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "ayahArabic", "x": 24, "y": 110, "w": 402, "h": 380, "size": 40, "color": "@text", "font": "amiri", "bold": false, "align": "center"}, {"type": "line", "x": 145, "y": 515, "w": 160, "h": 2, "color": "@accent"}, {"type": "ayahTurkish", "x": 24, "y": 540, "w": 402, "h": 270, "size": 22, "color": "@text", "font": "sans", "bold": false, "align": "center"}, {"type": "ayahRef", "x": 24, "y": 825, "w": 402, "h": 34, "size": 18, "color": "@accent", "font": "sans", "bold": false, "align": "center"}]}, "customLandscape": {"w": 1280, "h": 800, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "text", "x": 140, "y": 330, "w": 1000, "h": 140, "size": 56, "color": "@text", "font": "serif", "bold": false, "align": "center", "text": "Serbest sayfa"}]}, "customPortrait": {"w": 450, "h": 900, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "text", "x": 25, "y": 380, "w": 400, "h": 140, "size": 36, "color": "@text", "font": "serif", "bold": false, "align": "center", "text": "Serbest sayfa"}]}, "mapLandscape": {"w": 1280, "h": 800, "background": {"color": "#06121E", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "worldmap", "x": 0, "y": 0, "w": 1280, "h": 800, "landColor": "#2F5D50", "visitedColor": "@accent", "borderColor": "#0E2438", "dotColor": "#FF3B30", "dotSize": 10, "fillVisited": true, "zoomVisited": true, "grid": true, "oceanColor": "#0E2438"}, {"type": "text", "x": 30, "y": 20, "w": 700, "h": 60, "size": 38, "color": "@accent", "font": "serif", "bold": true, "align": "left", "text": "Gittiğim ülkeler"}]}, "mapPortrait": {"w": 450, "h": 900, "background": {"color": "#06121E", "image": "", "dim": 0, "motif": "none", "motifColor": "@accent", "motifOpacity": 0.06}, "elements": [{"type": "worldmap", "x": 0, "y": 0, "w": 450, "h": 900, "landColor": "#2F5D50", "visitedColor": "@accent", "borderColor": "#0E2438", "dotColor": "#FF3B30", "dotSize": 7, "fillVisited": true, "zoomVisited": true, "grid": true, "oceanColor": "#0E2438"}, {"type": "text", "x": 20, "y": 30, "w": 410, "h": 50, "size": 30, "color": "@accent", "font": "serif", "bold": true, "align": "center", "text": "Gittiğim ülkeler"}]}, "calLandscape": {"w": 1280, "h": 800, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "stars", "motifColor": "@accent", "motifOpacity": 0.05}, "elements": [{"type": "calendar", "x": 40, "y": 40, "w": 760, "h": 720, "size": 30, "color": "@text", "accentColor": "@accent", "font": "sans"}, {"type": "text", "x": 840, "y": 50, "w": 400, "h": 50, "size": 32, "color": "@accent", "font": "serif", "bold": true, "align": "left", "text": "Yaklaşan etkinlikler"}, {"type": "line", "x": 840, "y": 110, "w": 400, "h": 2, "color": "@accent"}, {"type": "events", "x": 840, "y": 130, "w": 410, "h": 630, "size": 26, "color": "@text", "accentColor": "@accent", "font": "sans", "align": "left", "maxItems": 8, "days": 30}]}, "calPortrait": {"w": 450, "h": 900, "background": {"color": "@bg", "image": "", "dim": 0, "motif": "stars", "motifColor": "@accent", "motifOpacity": 0.05}, "elements": [{"type": "calendar", "x": 15, "y": 30, "w": 420, "h": 440, "size": 20, "color": "@text", "accentColor": "@accent", "font": "sans"}, {"type": "text", "x": 20, "y": 490, "w": 410, "h": 40, "size": 24, "color": "@accent", "font": "serif", "bold": true, "align": "left", "text": "Yaklaşan etkinlikler"}, {"type": "events", "x": 20, "y": 540, "w": 410, "h": 340, "size": 20, "color": "@text", "accentColor": "@accent", "font": "sans", "align": "left", "maxItems": 6, "days": 30}]}}};
 const SAMPLE_AYAH = {"ar": "الَّذِينَ آمَنُوا وَتَطْمَئِنُّ قُلُوبُهُمْ بِذِكْرِ اللَّهِ ۗ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ", "tr": "Onlar inanmışlar, kalbleri Allah'ı anmakla huzura kavuşmuştur. Dikkat edin, kalbler ancak Allah'ı anmakla huzura kavuşur.", "ref": "Ra'd Sûresi, 28. Ayet"};
-const LAYOUTS = ["landscape", "portrait", "ayahLandscape", "ayahPortrait", "customLandscape", "customPortrait", "mapLandscape", "mapPortrait"];
+const LAYOUTS = ["landscape", "portrait", "ayahLandscape", "ayahPortrait", "customLandscape", "customPortrait", "mapLandscape", "mapPortrait", "calLandscape", "calPortrait"];
 const IN_APP = typeof window.Android !== "undefined";
 let mode = "landscape", page = "namaz", dev = "landscape";
 function BG() { return L().background || T.background; }
@@ -271,6 +291,36 @@ const ICONS = {
   zil: { name: "Hatırlatma", svg: `<g ${S}><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></g>` },
   kalp: { name: "Kalp", svg: `<g ${S}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></g>` },
   kemer: { name: "Kemer", svg: `<g ${S}><path d="M4 22V11a8 8 0 0 1 16 0v11M8 22v-9a4 4 0 0 1 8 0v9M2 22h20"/></g>` },
+  dua: { name: "Dua eden eller", svg: `<g ${S}><path d="M8 21v-5l-3-4V6a1.2 1.2 0 0 1 2.4 0v4.5M8 16l2.5-3.5V4.5a1.2 1.2 0 0 1 2.4 0V12M16 21v-5l3-4V6a1.2 1.2 0 0 0-2.4 0v4.5M16 16l-2.5-3.5"/></g>` },
+  seccade: { name: "Seccade", svg: `<g ${S}><path d="M6 3h12v18H6zM9 21v-5a3 3 0 0 1 6 0v5M8.5 6h7M8.5 8h7"/></g>` },
+  rahle: { name: "Rahle ve Kur'an", svg: `<g ${S}><path d="M4 9l8 4 8-4M12 13v-6M4 9l8-4 8 4M6 20l12-8M18 20L6 12"/></g>` },
+  ibrik: { name: "İbrik", svg: `<g ${S}><path d="M9 6h6M10 6l-1 3a6 6 0 0 0 0 10h6a6 6 0 0 0 0-10l-1-3M15 11l4-3 1 1-3 5M8 21h8"/></g>` },
+  hurma: { name: "Hurma ağacı", svg: `<g ${S}><path d="M12 22V11M12 11c-2-3-5-4-8-3M12 11c2-3 5-4 8-3M12 11c-1-3-3-6-6-7M12 11c1-3 3-6 6-7M12 11c0-3 0-5 0-8M9 22h6"/></g>` },
+  lale: { name: "Lale", svg: `<g ${S}><path d="M12 21v-9M12 12c-3 0-5-2-5-6l2.5 2L12 4l2.5 4L17 6c0 4-2 6-5 6zM12 17c-2-2-4-2-6-1M12 18c2-2 4-2 6-1"/></g>` },
+  yaprak: { name: "Yaprak", svg: `<g ${S}><path d="M5 19C5 10 10 5 20 4c-1 10-6 15-15 15zM5 19l9-9"/></g>` },
+  cicek: { name: "Çiçek", svg: `<g ${S}><path d="M12 9a3 3 0 1 0 0 .01M12 6a3 3 0 1 1 3 3 3 3 0 1 1-3 3 3 3 0 1 1-3-3 3 3 0 1 1 3-3zM12 15v6M9 19l3 2 3-2"/></g>` },
+  damla: { name: "Su damlası", svg: `<g ${S}><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></g>` },
+  bulut: { name: "Bulut", svg: `<g ${S}><path d="M7 18h10a4 4 0 0 0 0-8 5 5 0 0 0-9.6-1A4.5 4.5 0 0 0 7 18z"/></g>` },
+  yagmur: { name: "Yağmur", svg: `<g ${S}><path d="M7 14h10a4 4 0 0 0 0-8 5 5 0 0 0-9.6-1A4.5 4.5 0 0 0 7 14zM8 17l-1 3M12 17l-1 3M16 17l-1 3"/></g>` },
+  kar: { name: "Kar tanesi", svg: `<g ${S}><path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M10 4l2 2 2-2M10 20l2-2 2 2"/></g>` },
+  ev: { name: "Ev", svg: `<g ${S}><path d="M3 11l9-7 9 7M5 9.5V21h14V9.5M10 21v-6h4v6"/></g>` },
+  aile: { name: "Aile", svg: `<g ${S}><path d="M7 7a2 2 0 1 0 0 .01M17 7a2 2 0 1 0 0 .01M12 12a1.6 1.6 0 1 0 0 .01M4 21v-6a3 3 0 0 1 6 0v6M14 21v-6a3 3 0 0 1 6 0v6M10.5 21v-3a1.5 1.5 0 0 1 3 0v3"/></g>` },
+  kitapacik: { name: "Açık kitap", svg: `<g ${S}><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5zM12 6v14"/></g>` },
+  kalem: { name: "Kalem", svg: `<g ${S}><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></g>` },
+  takvim: { name: "Takvim", svg: `<g ${S}><path d="M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M8 14h2M14 14h2M8 17h2"/></g>` },
+  konum: { name: "Konum", svg: `<g ${S}><path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></g>` },
+  ucak: { name: "Uçak", svg: `<g ${S}><path d="M10.5 3.5a1.5 1.5 0 0 1 3 0V9l8 4.5V16l-8-2.5V18l2.5 2v1.5L12 20.5l-4 1V20l2.5-2v-4.5l-8 2.5v-2.5l8-4.5z"/></g>` },
+  dunya: { name: "Dünya", svg: `<g ${S}><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></g>` },
+  mum: { name: "Mum", svg: `<g ${S}><path d="M9 10h6v11H9zM12 10V8M12 8c-1.5-1.5-1-3.5 0-5 1 1.5 1.5 3.5 0 5zM7 21h10"/></g>` },
+  cay: { name: "Çay bardağı", svg: `<g ${S}><path d="M8 5h8l-1 3c1 2 1 5-1 8l1 3H9l1-3c-2-3-2-6-1-8zM6 21h12M8.5 9h7"/></g>` },
+  kahve: { name: "Kahve", svg: `<g ${S}><path d="M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 3c-1 1.5 1 2.5 0 4M12 3c-1 1.5 1 2.5 0 4"/></g>` },
+  yildizlar: { name: "Yıldızlar", svg: `<g ${S}><path d="M8 3l1.5 4L13 8l-3.5 1.5L8 13l-1.5-3.5L3 8l3.5-1zM17 12l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></g>` },
+  elmas: { name: "Elmas", svg: `<g ${S}><path d="M6 3h12l4 6-10 12L2 9zM2 9h20M9 3l3 18 3-18M6 3l3 6M18 3l-3 6"/></g>` },
+  tac: { name: "Taç", svg: `<g ${S}><path d="M3 18l-1-10 6 4 4-7 4 7 6-4-1 10zM3 21h18"/></g>` },
+  sancak: { name: "Bayrak", svg: `<g ${S}><path d="M5 21V3M5 4h13l-3 4.5L18 13H5"/></g>` },
+  zarf: { name: "Mektup", svg: `<g ${S}><path d="M3 6h18v12H3zM3 6l9 7 9-7"/></g>` },
+  muzik: { name: "Nota", svg: `<g ${S}><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></g>` },
+  kalp2: { name: "Kalp çizgili", svg: `<g ${S}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10zM5 11h4l1.5-3 2 6 1.5-3h5"/></g>` },
   daire: { name: "Süs dairesi", svg: `<g ${S}><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></g>` },
 };
 
@@ -395,7 +445,7 @@ function loadWorld(cb) {
 }
 function tilePreview(e) {
   if (!window.WORLD) { loadWorld(); return ""; }
-  const sel = new Set((SL && SL.mapCountries) || ["TR", "DE", "SA"]);
+  const MC = mapColorMap(), sel = new Set(MC.keys());
   const mx = lon => (lon + 180) / 360, my = lat => { const r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
   let b = null;
   if (e.zoomVisited !== false) for (const c of WORLD.c) if (sel.has(c.i)) {
@@ -418,7 +468,7 @@ function tilePreview(e) {
   const dot = colorOf(e.dotColor), r = e.dotSize || 9;
   for (const c of WORLD.c) if (sel.has(c.i)) {
     const x = W / 2 + (mx(c.l[0]) - cx) * s, y = H / 2 + (my(c.l[1]) - cy) * s;
-    h += `<div class="mapdot" style="left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;background:${dot}"></div>`;
+    h += `<div class="mapdot" style="left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;background:${MC.get(c.i) || dot};color:${MC.get(c.i) || dot}"></div>`;
   }
   h += `<div style="position:absolute;right:0;bottom:0;background:#fffa;color:#333;font-size:11px;padding:1px 5px">© OpenStreetMap${e.style === "osm" ? "" : " © CARTO"}</div>`;
   return `<div style="position:relative;width:100%;height:100%;overflow:hidden;border-radius:12px;background:${colorOf(e.oceanColor || "#0E2438")}">${h}</div>`;
@@ -426,14 +476,14 @@ function tilePreview(e) {
 let mapSvgCache = null;
 function mapPreview(e) {
   if (!window.WORLD) { loadWorld(); return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;border:2px dashed #888;color:#888;font-size:24px">🌍 Dünya haritası</div>`; }
-  const sel = new Set((SL && SL.mapCountries) || ["TR", "DE", "SA"]);
+  const MC = mapColorMap(), sel = new Set(MC.keys());
   const land = colorOf(e.landColor), vis = colorOf(e.visitedColor), brd = colorOf(e.borderColor), dot = colorOf(e.dotColor);
   let paths = "", dots = "";
   for (const c of WORLD.c) {
     const d = c.p.map(r => { let s = ""; for (let k = 0; k < r.length; k += 2) s += (k ? "L" : "M") + (r[k] + 180).toFixed(1) + " " + (84 - r[k + 1]).toFixed(1); return s + "Z"; }).join("");
     const on = sel.has(c.i);
     paths += `<path d="${d}" fill="${on && e.fillVisited !== false ? vis : land}" stroke="${brd}" stroke-width="0.3"/>`;
-    if (on) dots += `<circle cx="${c.l[0] + 180}" cy="${84 - c.l[1]}" r="${e.dotSize / 4}" fill="${dot}"><animate attributeName="opacity" values="1;0.3;1" dur="1.6s" repeatCount="indefinite"/></circle>`;
+    if (on) dots += `<circle cx="${c.l[0] + 180}" cy="${84 - c.l[1]}" r="${e.dotSize / 4}" fill="${MC.get(c.i) || dot}"><animate attributeName="opacity" values="1;0.3;1" dur="1.6s" repeatCount="indefinite"/></circle>`;
   }
   let vb = [0, 0, 360, 142];
   let b = null;
@@ -700,6 +750,7 @@ function buildStatic() {
   document.getElementById("addBtns").innerHTML = Object.entries(TYPES).filter(([k]) => k !== "icon").map(([k, t]) =>
     k === "image" ? `<button onclick="document.getElementById('upImg').click()">+ Resim</button>` : `<button onclick="addEl('${k}')">+ ${t.name}</button>`).join("")
     + `<input type="file" id="upImg" accept="image/*" style="display:none" onchange="uploadImageEl(this)">`;
+  document.getElementById("iconTgl").textContent = "▸ ⭐ İkonlar (" + Object.keys(ICONS).length + ")";
   document.getElementById("iconLib").innerHTML = Object.entries(ICONS).map(([k, ic]) => `<button title="${ic.name}" onclick="addEl('icon',{icon:'${k}'})"><svg viewBox="0 0 24 24">${ic.svg.replace('id="hm"', 'id="hm_lib"').replace("url(#hm)", "url(#hm_lib)")}</svg></button>`).join("");
   document.getElementById("presets").innerHTML = Object.keys(PRESETS).map(n => `<button onclick="applyPreset('${n}')">${n}</button>`).join("");
 }
@@ -803,9 +854,9 @@ function setMode() {
   mode = page === "namaz" ? dev : page + D2;
   if (page === "map") loadWorld();
   sel = -1;
-  for (const [id, on] of [["m_landscape", dev === "landscape"], ["m_portrait", dev === "portrait"], ["p_namaz", page === "namaz"], ["p_ayah", page === "ayah"], ["p_custom", page === "custom"], ["p_map", page === "map"]])
+  for (const [id, on] of [["m_landscape", dev === "landscape"], ["m_portrait", dev === "portrait"], ["p_namaz", page === "namaz"], ["p_ayah", page === "ayah"], ["p_custom", page === "custom"], ["p_map", page === "map"], ["p_cal", page === "cal"]])
     document.getElementById(id).classList.toggle("on", on);
-  document.getElementById("bgWhich").textContent = page === "ayah" ? "Ayet sayfasının arka planı " : page === "custom" ? "Serbest sayfanın arka planı" : page === "map" ? "Harita sayfasının arka planı" : "Namaz sayfasının arka planı";
+  document.getElementById("bgWhich").textContent = page === "ayah" ? "Ayet sayfasının arka planı " : page === "custom" ? "Serbest sayfanın arka planı" : page === "map" ? "Harita sayfasının arka planı" : page === "cal" ? "Takvim sayfasının arka planı" : "Namaz sayfasının arka planı";
   renderSide(); renderStage(); renderProps(); fit();
 }
 
@@ -820,6 +871,16 @@ function renderAppSettings() {
 function renderExtraSettings() {
   SET.night = Object.assign({ enabled: false, afterIsha: 60, beforeImsak: 30, level: 10 }, SET.night || {});
   const u = document.getElementById("calUrl"); u.value = SET.calendarUrl || ""; u.oninput = () => SET.calendarUrl = u.value.trim();
+  SET.warn = Object.assign({ enabled: false, minutes: 15, sound: "notify", prayers: "1,0,1,1,1,1" }, SET.warn || {});
+  SET.auto = Object.assign({ enabled: false, min: 15, max: 100 }, SET.auto || {});
+  const we = document.getElementById("w_en"); we.checked = !!SET.warn.enabled; we.onchange = () => SET.warn.enabled = we.checked;
+  const wm = document.getElementById("w_min"); wm.value = SET.warn.minutes; wm.onchange = () => SET.warn.minutes = +wm.value || 15;
+  const ws = document.getElementById("w_sound"); ws.value = SET.warn.sound; ws.onchange = () => SET.warn.sound = ws.value;
+  const wp = SET.warn.prayers.split(",");
+  document.getElementById("w_pr").innerHTML = ["Sabah", "", "Öğle", "İkindi", "Akşam", "Yatsı"].map((n, i) => n ? `<label>${n}<input type="checkbox" data-i="${i}" ${wp[i] !== "0" ? "checked" : ""}></label>` : "").join("");
+  document.querySelectorAll("#w_pr input").forEach(c => c.onchange = () => { const a = SET.warn.prayers.split(","); a[+c.dataset.i] = c.checked ? "1" : "0"; SET.warn.prayers = a.join(","); });
+  const ae = document.getElementById("a_en"); ae.checked = !!SET.auto.enabled; ae.onchange = () => SET.auto.enabled = ae.checked;
+  for (const [id, k] of [["a_min", "min"], ["a_max", "max"]]) { const el = document.getElementById(id); el.value = SET.auto[k]; el.onchange = () => SET.auto[k] = +el.value || 0; }
   const ne = document.getElementById("n_en"); ne.checked = !!SET.night.enabled; ne.onchange = () => SET.night.enabled = ne.checked;
   for (const [id, k] of [["n_after", "afterIsha"], ["n_before", "beforeImsak"], ["n_level", "level"]]) {
     const el = document.getElementById(id); el.value = SET.night[k]; el.onchange = () => SET.night[k] = +el.value || 0;
@@ -859,15 +920,27 @@ let SL = null;
 function renderSlides() {
   for (const k of ["enabled"]) { const c = document.getElementById("sl_" + k); c.checked = !!SL[k]; c.onchange = () => SL[k] = c.checked; }
   const ay = document.getElementById("sl_ayah"); ay.checked = !!SL.ayahEnabled; ay.onchange = () => SL.ayahEnabled = ay.checked;
-  for (const k of ["imageSec", "ayahSec", "mapSec", "customSec"]) if (SL[k] == null) SL[k] = SL.slideSec || 15;
-  for (const k of ["prayerSec", "imageSec", "ayahSec", "mapSec", "customSec", "lockBefore", "lockAfter"]) { const n = document.getElementById("sl_" + k); n.value = SL[k]; n.onchange = () => SL[k] = +n.value || 0; }
+  for (const k of ["imageSec", "ayahSec", "mapSec", "customSec", "calSec"]) if (SL[k] == null) SL[k] = SL.slideSec || 15;
+  for (const k of ["prayerSec", "imageSec", "ayahSec", "mapSec", "customSec", "calSec", "lockBefore", "lockAfter"]) { const n = document.getElementById("sl_" + k); n.value = SL[k]; n.onchange = () => SL[k] = +n.value || 0; }
   const sty = document.getElementById("sl_style"); sty.value = SL.ayahStyle || "separate"; sty.onchange = () => SL.ayahStyle = sty.value;
   if (SL.ayahStyle === "onImage") SL.ayahStyle = "separate";
   if (!Array.isArray(SL.mapCountries)) SL.mapCountries = [];
+  if (!Array.isArray(SL.mapGroups) || !SL.mapGroups.length)
+    SL.mapGroups = [{ name: "Ailecek gittiğim", color: "#FF3B30", countries: SL.mapCountries.slice() },
+      { name: "Yalnız gittiğim", color: "#FFCC00", countries: [] },
+      { name: "Gitmeyi planladığım", color: "#34C759", countries: [] }];
+  // v0.10'daki iki gruplu düzeni üç gruba çevir (ülkeler korunur)
+  if (SL.mapGroups.length === 2 && SL.mapGroups[0].name === "Gittiğim" && SL.mapGroups[1].name === "Gideceğim") {
+    SL.mapGroups[0].name = "Ailecek gittiğim";
+    SL.mapGroups[1].name = "Gitmeyi planladığım";
+    SL.mapGroups.splice(1, 0, { name: "Yalnız gittiğim", color: "#FFCC00", countries: [] });
+  }
+  syncMapCountries();
   const mp = document.getElementById("sl_map"); mp.checked = !!SL.mapEnabled; mp.onchange = () => { SL.mapEnabled = mp.checked; if (mp.checked) loadWorld(); };
   document.getElementById("mapQ").oninput = renderMapPicker;
   if (SL.mapEnabled || SL.mapCountries.length) loadWorld();
   renderMapPicker();
+  const ca = document.getElementById("sl_cal"); ca.checked = !!SL.calEnabled; ca.onchange = () => SL.calEnabled = ca.checked;
   const cu = document.getElementById("sl_custom"); cu.checked = !!SL.customEnabled; cu.onchange = () => SL.customEnabled = cu.checked;
   const md = document.getElementById("sl_mode"); md.value = SL.ayahMode; md.onchange = () => { SL.ayahMode = md.value; renderSlides(); };
   document.getElementById("sl_imgs").innerHTML = SL.images.map((im, i) =>
@@ -908,13 +981,22 @@ function netOpen(target) {
   document.getElementById("netRes").innerHTML = "";
   document.getElementById("netBox").classList.add("on");
   document.getElementById("netQ").value = audio ? "adhan" : "mosque";
+  document.getElementById("netSrc").innerHTML = audio
+    ? '<option value="archive">Archive.org (uzun, kaliteli ezanlar)</option><option value="commons">Wikimedia Commons</option>'
+    : '<option value="openverse">Openverse (Flickr vb., çok sonuç)</option><option value="commons">Wikimedia Commons</option>';
+  document.getElementById("netHint").innerHTML = audio
+    ? "Archive.org'da ünlü müezzinlerin tam ezanları var: bir kayda dokun, içindeki ezanlar listelenir, ▶ ile dinle. Başka bir siteden (ör. bir mp3 bağlantısı) indirmek için bağlantıyı yukarıdaki kutuya yapıştır. YouTube'dan doğrudan indirilemiyor."
+    : "İngilizce aramak daha çok sonuç verir (mosque, Kaaba, Medina…). Herhangi bir sitedeki resmin bağlantısını da yapıştırabilirsin.";
   netSearch();
 }
 function netClose() { document.getElementById("netBox").classList.remove("on"); document.querySelectorAll("#netRes audio").forEach(a => a.pause()); }
 async function netSearch() {
   const q = document.getElementById("netQ").value.trim(); if (!q) return;
   const audio = netTarget === "adhan";
+  const src = document.getElementById("netSrc").value;
   const res = document.getElementById("netRes"); res.innerHTML = '<div class="hint">Aranıyor…</div>';
+  if (src === "openverse") return ovSearch(q, res);
+  if (src === "archive") return arSearch(q, res);
   const api = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=30"
     + "&gsrsearch=" + encodeURIComponent(q + (audio ? " filetype:audio" : " filetype:bitmap"))
     + "&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiextmetadatafilter=Artist|LicenseShortName" + (audio ? "" : "&iiurlwidth=320");
@@ -930,8 +1012,36 @@ async function netSearch() {
     ? `<div class="it" style="grid-column:1/-1"><b>${i.title}</b> <span class="hint">${i.lic}</span><br><audio controls preload="none" src="${i.url}" style="width:100%"></audio><button onclick="netPick(${k})">✅ Bunu ezan sesi yap</button></div>`
     : `<div class="it" id="ni${k}" onclick="netPick(${k})"><img loading="lazy" src="${i.thumb}"><div>${i.title.slice(0, 40)}</div><div class="hint">${i.lic}</div></div>`).join("");
 }
+async function ovSearch(q, res) {
+  const r = await netFetch("https://api.openverse.org/v1/images/?page_size=20&q=" + encodeURIComponent(q), "text");
+  if (!r.ok) { res.innerHTML = '<div class="hint">İnternete bağlanılamadı: ' + r.error + '</div>'; return; }
+  netItems = (JSON.parse(r.data).results || []).filter(x => x.url && (x.width || 0) >= 800)
+    .map(x => ({ title: x.title || "", url: x.url, thumb: x.thumbnail, w: x.width, h: x.height, lic: (x.license || "").toUpperCase() }));
+  if (!netItems.length) { res.innerHTML = '<div class="hint">Sonuç yok, başka bir kelime dene.</div>'; return; }
+  res.innerHTML = netItems.map((i, k) => `<div class="it" id="ni${k}" onclick="netPick(${k})"><img loading="lazy" src="${i.thumb}"><div>${i.title.slice(0, 40)}</div><div class="hint">${i.w}×${i.h} · ${i.lic}</div></div>`).join("");
+}
+async function arSearch(q, res) {
+  const r = await netFetch("https://archive.org/advancedsearch.php?rows=40&output=json&fl%5B%5D=identifier&fl%5B%5D=title&sort%5B%5D=downloads+desc&q="
+    + encodeURIComponent("(" + q + ") AND mediatype:audio"), "text");
+  if (!r.ok) { res.innerHTML = '<div class="hint">İnternete bağlanılamadı: ' + r.error + '</div>'; return; }
+  const docs = JSON.parse(r.data).response.docs;
+  if (!docs.length) { res.innerHTML = '<div class="hint">Sonuç yok.</div>'; return; }
+  res.innerHTML = docs.map(d => `<div class="it" style="grid-column:1/-1"><b onclick="arOpen('${d.identifier}', this.parentNode)">📂 ${String(d.title).slice(0, 90)}</b><div class="files"></div></div>`).join("");
+}
+async function arOpen(id, box) {
+  const fl = box.querySelector(".files"); if (fl.innerHTML) { fl.innerHTML = ""; return; }
+  fl.innerHTML = '<div class="hint">Yükleniyor…</div>';
+  const r = await netFetch("https://archive.org/metadata/" + id, "text");
+  if (!r.ok) { fl.innerHTML = '<div class="hint">Açılamadı</div>'; return; }
+  const files = (JSON.parse(r.data).files || []).filter(f => /\.(mp3|ogg|m4a)$/i.test(f.name) && f.source === "original").slice(0, 60);
+  if (!files.length) { fl.innerHTML = '<div class="hint">İçinde ses dosyası yok</div>'; return; }
+  const base = netItems.length;
+  files.forEach(f => netItems.push({ title: f.name.replace(/\.[a-z0-9]+$/i, "").replace(/^.*\//, ""), url: "https://archive.org/download/" + id + "/" + f.name.split("/").map(encodeURIComponent).join("/") }));
+  fl.innerHTML = files.map((f, k) => { const i = netItems[base + k], len = f.length ? ` · ${Math.floor(f.length / 60)}:${String(Math.round(f.length % 60)).padStart(2, "0")}` : "";
+    return `<div style="margin:6px 0;border-top:1px solid #333;padding-top:4px">${i.title}<span class="hint">${len}</span><audio controls preload="none" src="${i.url}" style="width:100%"></audio><button onclick="netPick(${base + k})">✅ Bunu ezan sesi yap</button></div>`; }).join("");
+}
 function bigUrl(i) { // 1600 px'lik küçültülmüş kopya, yoksa orijinal
-  return i.thumb && i.w > 1280 ? i.thumb.replace(/\/\d+px-/, "/1280px-") : i.url;
+  return i.thumb && /\/\d+px-/.test(i.thumb) && i.w > 1280 ? i.thumb.replace(/\/\d+px-/, "/1280px-") : i.url;
 }
 async function netImage(i) {
   const good = r => r.ok && /^data:image/.test(r.data);
@@ -990,21 +1100,44 @@ function designPage(p) {
   document.getElementById("panel").scrollTop = 0;
   toast("Öğeye dokunup rengini, yazı tipini değiştir; arka plan için 'Arka plan' bölümü");
 }
+let mapG = 0;
+function syncMapCountries() { SL.mapCountries = [].concat(...SL.mapGroups.map(g => g.countries)); }
+function mapColorMap() {
+  const m = new Map();
+  if (SL && Array.isArray(SL.mapGroups)) SL.mapGroups.forEach(g => g.countries.forEach(c => m.set(c, g.color)));
+  else ["TR", "DE", "SA"].forEach(c => m.set(c, "#FF3B30"));
+  return m;
+}
+function renderMapGroups() {
+  const box = document.getElementById("mapGroups"); if (!box || !SL.mapGroups) return;
+  if (mapG >= SL.mapGroups.length) mapG = 0;
+  const g = SL.mapGroups[mapG];
+  box.innerHTML = '<div class="hint">Gruplar (her grubun noktası kendi renginde yanıp söner; hiçbir gruba eklenmeyen ülkede lamba yanmaz):</div>'
+    + SL.mapGroups.map((x, k) => `<button onclick="mapG=${k};renderMapPicker()" style="border:2px solid ${k === mapG ? "#fff" : "transparent"}"><span style="color:${x.color}">●</span> ${x.name} (${x.countries.length})</button>`).join("")
+    + `<button onclick="SL.mapGroups.push({name:'Yeni grup',color:'#0A84FF',countries:[]});mapG=SL.mapGroups.length-1;renderMapPicker()">+ Grup</button>`
+    + `<label>Grup adı<input type="text" value="${g.name.replace(/"/g, "&quot;")}" onchange="SL.mapGroups[mapG].name=this.value;renderMapPicker()"></label>`
+    + `<label>Nokta rengi<input type="color" value="${g.color}" onchange="SL.mapGroups[mapG].color=this.value;renderMapPicker();renderStage()"></label>`
+    + (SL.mapGroups.length > 1 ? `<button class="danger" onclick="if(confirm('Grup silinsin mi?')){SL.mapGroups.splice(mapG,1);mapG=0;syncMapCountries();renderMapPicker();renderStage()}">Grubu sil</button>` : "");
+}
 function renderMapPicker() {
   const list = document.getElementById("mapList"); if (!list || !SL) return;
+  renderMapGroups();
   const names = {};
   if (window.WORLD) WORLD.c.forEach(c => names[c.i] = c.n);
-  document.getElementById("mapSel").innerHTML = SL.mapCountries.length
-    ? SL.mapCountries.map(i => `<button onclick="toggleCountry('${i}')" style="background:#5a1f1f">🔴 ${names[i] || i} ✖</button>`).join("")
-    : '<div class="hint">Henüz ülke seçilmedi</div>';
+  const g = SL.mapGroups[mapG];
+  document.getElementById("mapSel").innerHTML = g.countries.length
+    ? g.countries.map(i => `<button onclick="toggleCountry('${i}')" style="background:#333"><span style="color:${g.color}">●</span> ${names[i] || i} ✖</button>`).join("")
+    : '<div class="hint">Bu grupta henüz ülke yok. Aşağıdan seç.</div>';
   if (!window.WORLD) { list.innerHTML = '<div class="hint">Ülke listesi yükleniyor…</div>'; return; }
   const q = (document.getElementById("mapQ").value || "").toLocaleLowerCase("tr");
   list.innerHTML = WORLD.c.filter(c => !q || c.n.toLocaleLowerCase("tr").includes(q)).map(c =>
-    `<label style="margin:2px 0"><span>${c.n}</span><input type="checkbox" ${SL.mapCountries.includes(c.i) ? "checked" : ""} onchange="toggleCountry('${c.i}')"></label>`).join("");
+    `<label style="margin:2px 0"><span>${c.n}</span><input type="checkbox" ${g.countries.includes(c.i) ? "checked" : ""} onchange="toggleCountry('${c.i}')"></label>`).join("");
 }
 function toggleCountry(i) {
-  const k = SL.mapCountries.indexOf(i);
-  if (k >= 0) SL.mapCountries.splice(k, 1); else SL.mapCountries.push(i);
+  const g = SL.mapGroups[mapG], k = g.countries.indexOf(i);
+  if (k >= 0) g.countries.splice(k, 1);
+  else { SL.mapGroups.forEach(x => { const j = x.countries.indexOf(i); if (j >= 0) x.countries.splice(j, 1); }); g.countries.push(i); }
+  syncMapCountries();
   renderMapPicker(); renderStage();
 }
 async function addSlideImages(input) {
@@ -1085,10 +1218,10 @@ buildStatic(); setMode();
 </script>
 <div id="netBox">
   <div style="display:flex;gap:6px;align-items:center"><b id="netTitle" style="flex:1">🌐 İnternetten</b><button onclick="netClose()">✖ Kapat</button></div>
-  <div style="display:flex;gap:6px;margin-top:8px"><input type="text" id="netQ" style="flex:1" placeholder="Ara (ör. cami, Kabe, Mescid-i Nebevi)"><button onclick="netSearch()">🔍 Ara</button></div>
+  <div style="display:flex;gap:6px;margin-top:8px"><select id="netSrc" onchange="netSearch()"></select><input type="text" id="netQ" style="flex:1" placeholder="Ara (ör. cami, Kabe, Mescid-i Nebevi)"><button onclick="netSearch()">🔍 Ara</button></div>
   <div id="netChips" style="margin-top:6px"></div>
   <div style="display:flex;gap:6px;margin-top:6px"><input type="text" id="netUrl" style="flex:1" placeholder="…ya da bağlantı yapıştır (https://…)"><button onclick="netFromUrl()">⬇️ İndir</button></div>
-  <div class="hint" id="netHint">Resimler ve sesler Wikimedia Commons'tan (serbest lisanslı) gelir.</div>
+  <div class="hint" id="netHint"></div>
   <div id="netRes"></div>
   <div style="display:flex;gap:6px;margin-top:8px"><button id="netAddBtn" onclick="netAddSelected()" style="flex:1;display:none">✅ Seçilenleri ekle</button></div>
 </div>

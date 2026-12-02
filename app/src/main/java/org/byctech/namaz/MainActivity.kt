@@ -8,6 +8,10 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -93,6 +97,10 @@ class MainActivity : Activity() {
     private var photoIdx = 0
     private var customPage: View? = null
     private var mapPage: View? = null
+    private var calPage: View? = null
+    private var warnView: TextView? = null
+    private var warnKey = ""
+    private var warnDismissed = ""
     private var lastItem = ""
     private var pageUntil = 0L
 
@@ -117,6 +125,7 @@ class MainActivity : Activity() {
             val minute = System.currentTimeMillis() / 60_000L
             if (minute != lastMinute) {
                 lastMinute = minute
+                checkWarn()
                 updateCalendarViews()
             }
             handler.postDelayed(this, 1000L - System.currentTimeMillis() % 1000L)
@@ -189,6 +198,7 @@ class MainActivity : Activity() {
             return
         }
         Kiosk.sync(this)
+        startLightSensor()
         settingsOpened = false
         lastMinute = -1L
         handler.removeCallbacks(tick)
@@ -199,6 +209,7 @@ class MainActivity : Activity() {
         super.onPause()
         handler.removeCallbacks(tick)
         handler.removeCallbacks(openSettings)
+        stopLightSensor()
     }
 
     override fun onDestroy() {
@@ -288,6 +299,14 @@ class MainActivity : Activity() {
                     ayahPage = page
                 }
             }
+            // Takvim sayfası
+            if (slides.optBoolean("calEnabled", false)) {
+                val page = buildPage(Theme.load(this, if (portrait) "calPortrait" else "calLandscape"))
+                page.visibility = View.INVISIBLE
+                root.addView(page)
+                calPage = page
+                slideItems += CAL
+            }
             // Harita sayfası
             if (slides.optBoolean("mapEnabled", false)) {
                 val page = buildPage(Theme.load(this, if (portrait) "mapPortrait" else "mapLandscape"))
@@ -304,7 +323,7 @@ class MainActivity : Activity() {
                 customPage = page
                 slideItems += CUSTOM
             }
-            if (slideItems.any { it != AYAH && it != CUSTOM && it != MAP }) {
+            if (slideItems.any { it != AYAH && it != CUSTOM && it != MAP && it != CAL }) {
                 val iv = ImageView(this).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setBackgroundColor(prayerTheme.color("@bg", Color.BLACK))
@@ -323,6 +342,20 @@ class MainActivity : Activity() {
         }
         root.addView(overlay)
         dimOverlay = overlay
+
+        // Vakit çıkıyor uyarısı (karartmanın da üstünde)
+        val wt = Theme.load(this, if (portrait) "portrait" else "landscape")
+        warnView = TextView(this).apply {
+            setBackgroundColor(Color.argb(235, 0, 0, 0))
+            setTextColor(wt.color("@accent", Color.YELLOW))
+            gravity = Gravity.CENTER
+            typeface = Fonts.of("serif", true)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (portrait) 30f else 44f)
+            setPadding(60, 60, 60, 60)
+            visibility = View.GONE
+            setOnClickListener { warnDismissed = warnKey; visibility = View.GONE }
+        }
+        root.addView(warnView)
         updateCalendarViews()
         return root
     }
@@ -407,10 +440,23 @@ class MainActivity : Activity() {
         "ayahTurkish" -> textView(e, theme, scalers, "@text", multiLine = true, fit = true).also { ayahTrViews += it }
         "ayahRef" -> textView(e, theme, scalers, "@accent").also { ayahRefViews += it }
         "worldmap" -> {
-            val set = HashSet<String>()
-            val arr = SlideStore.load(this).optJSONArray("mapCountries")
-            if (arr != null) for (i in 0 until arr.length()) set += arr.optString(i)
-            WorldMapView(this, e, theme, set).also { mv ->
+            // Ülke -> nokta rengi (gruplar: Gittiğim, Gideceğim, …)
+            val colors = HashMap<String, Int>()
+            val sl = SlideStore.load(this)
+            val groups = sl.optJSONArray("mapGroups")
+            if (groups != null && groups.length() > 0) {
+                for (g in 0 until groups.length()) {
+                    val go = groups.optJSONObject(g) ?: continue
+                    val col = theme.color(go.optString("color", "#FF3B30"), Color.RED)
+                    val cs = go.optJSONArray("countries") ?: continue
+                    for (i in 0 until cs.length()) colors[cs.optString(i)] = col
+                }
+            } else {
+                val arr = sl.optJSONArray("mapCountries")
+                val col = theme.color(e.optString("dotColor", "#FF3B30"), Color.RED)
+                if (arr != null) for (i in 0 until arr.length()) colors[arr.optString(i)] = col
+            }
+            WorldMapView(this, e, theme, colors).also { mv ->
                 scalers += { s -> mv.scale = s; mv.invalidate() }
             }
         }
@@ -628,6 +674,101 @@ class MainActivity : Activity() {
             dimOverlay?.visibility = View.GONE
         }
         window.attributes = lp
+        if (!want) { appliedBright = -1f; applyAutoBright() }
+    }
+
+    // ---------- Vakit çıkıyor uyarısı ----------
+    private fun checkWarn() {
+        val wv = warnView ?: return
+        if (!settings.warnEnabled) { wv.visibility = View.GONE; return }
+        val now = LocalDateTime.now(zone)
+        val today = now.toLocalDate()
+        val on = settings.warnPrayers.split(",").map { it.trim() == "1" }
+        var found: Pair<String, Long>? = null
+        var key = ""
+        for (d in listOf(today.minusDays(1), today)) {
+            val t = days[d]?.times ?: continue
+            for (i in 0 until 6) {
+                if (i == 1 || !on.getOrElse(i) { true }) continue // Güneş bir namaz değil
+                val start = d.atTime(t[i])
+                val end = when (i) {
+                    0 -> d.atTime(t[1]) // sabah namazı güneş doğunca çıkar
+                    5 -> days[d.plusDays(1)]?.times?.getOrNull(0)?.let { d.plusDays(1).atTime(it) } ?: continue
+                    else -> d.atTime(t[i + 1])
+                }
+                if (now.isBefore(start) || !now.isBefore(end)) continue
+                val left = Duration.between(now, end).toMinutes() + 1
+                if (left <= settings.warnMinutes) { found = Config.PRAYERS[i] to left; key = "$d-$i" }
+            }
+        }
+        if (found == null) { wv.visibility = View.GONE; warnKey = ""; return }
+        if (key != warnKey) { // yeni uyarı: ses çal
+            warnKey = key
+            playWarnSound()
+        }
+        if (warnDismissed == key) { wv.visibility = View.GONE; return }
+        val (name, left) = found
+        val vakit = if (name == "İmsak") "Sabah" else name
+        wv.text = "⏳ $vakit namazının çıkmasına\n$left dakika kaldı\n\nKılmadıysan şimdi kıl 🤲\n\n(kapatmak için dokun)"
+        if (showingSlide) showPrayer()
+        wakeUntil = System.currentTimeMillis() + 60_000L
+        wv.visibility = View.VISIBLE
+    }
+
+    private fun playWarnSound() {
+        try {
+            when (settings.warnSound) {
+                "beep" -> android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 90).apply {
+                    startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 1500)
+                    handler.postDelayed({ release() }, 2000)
+                }
+                "notify" -> android.media.RingtoneManager.getRingtone(
+                    this, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+                )?.play()
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    // ---------- Otomatik parlaklık (ışık sensörü) ----------
+    private var lux = -1f
+    private var appliedBright = -1f
+    private val lightListener = object : SensorEventListener {
+        override fun onSensorChanged(ev: SensorEvent) {
+            val v = ev.values.getOrNull(0) ?: return
+            lux = if (lux < 0) v else lux * 0.85f + v * 0.15f // ani değişimleri yumuşat
+            applyAutoBright()
+        }
+        override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+    }
+
+    private fun startLightSensor() {
+        if (!settings.autoBright) return
+        val sm = getSystemService(SensorManager::class.java) ?: return
+        val s = sm.getDefaultSensor(Sensor.TYPE_LIGHT)
+        if (s == null) {
+            Toast.makeText(this, "Bu tablette ışık sensörü yok, otomatik parlaklık çalışmaz", Toast.LENGTH_LONG).show()
+            return
+        }
+        sm.registerListener(lightListener, s, SensorManager.SENSOR_DELAY_NORMAL)
+    }
+
+    private fun stopLightSensor() {
+        getSystemService(SensorManager::class.java)?.unregisterListener(lightListener)
+    }
+
+    private fun applyAutoBright() {
+        if (!settings.autoBright || dimmed || lux < 0) return
+        // 0 lux (karanlık oda) -> en düşük, ~1000 lux (gün ışığı) -> en yüksek
+        val f = (Math.log10(lux + 1.0) / 3.0).toFloat().coerceIn(0f, 1f)
+        val lo = settings.autoMin / 100f
+        val hi = maxOf(settings.autoMax / 100f, lo)
+        val target = (lo + (hi - lo) * f).coerceIn(0.01f, 1f)
+        if (appliedBright >= 0 && abs(target - appliedBright) < 0.03f) return
+        appliedBright = target
+        val lp = window.attributes
+        lp.screenBrightness = target
+        window.attributes = lp
     }
 
     private fun stepSlides() {
@@ -641,7 +782,7 @@ class MainActivity : Activity() {
         if (showingSlide) {
             // "Arka arkaya" seçiliyse resimden sonra araya namaz ekranı girmeden ayet gelir
             val chain = slides.optString("ayahStyle", "separate") == "chain" &&
-                lastItem != AYAH && lastItem != CUSTOM && lastItem != MAP &&
+                lastItem != AYAH && lastItem != CUSTOM && lastItem != MAP && lastItem != CAL &&
                 slideItems.isNotEmpty() && slideItems[slideIdx % slideItems.size] == AYAH
             if (chain) showNextSlide() else showPrayer()
         } else {
@@ -656,6 +797,7 @@ class MainActivity : Activity() {
         ayahPage?.visibility = View.INVISIBLE
         customPage?.visibility = View.INVISIBLE
         mapPage?.visibility = View.INVISIBLE
+        calPage?.visibility = View.INVISIBLE
         prayerPage?.let { fadeIn(it) }
         pageUntil = System.currentTimeMillis() + slides.optInt("prayerSec", 30).coerceAtLeast(5) * 1000L
     }
@@ -669,6 +811,8 @@ class MainActivity : Activity() {
             customPage
         } else if (item == MAP) {
             mapPage
+        } else if (item == CAL) {
+            calPage
         } else if (item == AYAH) {
             setAyah()
             if (ayahOnImage && slideImages.isNotEmpty()) {
@@ -706,6 +850,7 @@ class MainActivity : Activity() {
         if (target !== ayahPage) ayahPage?.visibility = View.INVISIBLE
         if (target !== customPage) customPage?.visibility = View.INVISIBLE
         if (target !== mapPage) mapPage?.visibility = View.INVISIBLE
+        if (target !== calPage) calPage?.visibility = View.INVISIBLE
         if (target !== imagePage) imagePage?.visibility = View.GONE
         fadeIn(target)
         val base = slides.optInt("slideSec", 15)
@@ -713,6 +858,7 @@ class MainActivity : Activity() {
             AYAH -> slides.optInt("ayahSec", base)
             CUSTOM -> slides.optInt("customSec", base)
             MAP -> slides.optInt("mapSec", base)
+            CAL -> slides.optInt("calSec", base)
             else -> slides.optInt("imageSec", base)
         }
         pageUntil = System.currentTimeMillis() + sec.coerceAtLeast(3) * 1000L
@@ -847,5 +993,6 @@ class MainActivity : Activity() {
         private const val AYAH = "@ayah"
         private const val CUSTOM = "@custom"
         private const val MAP = "@map"
+        private const val CAL = "@cal"
     }
 }

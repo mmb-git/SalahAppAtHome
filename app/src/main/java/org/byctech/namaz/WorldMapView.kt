@@ -29,7 +29,7 @@ class WorldMapView(
     context: Context,
     cfg: JSONObject,
     theme: Theme,
-    private val visited: Set<String>
+    private val colors: Map<String, Int>
 ) : View(context) {
 
     private class Country(val iso: String, val label: PointF, val path: Path)
@@ -37,6 +37,7 @@ class WorldMapView(
     private val land = theme.color(cfg.optString("landColor", "#3A4A44"), Color.DKGRAY)
     private val visitedFill = theme.color(cfg.optString("visitedColor", "@accent"), Color.YELLOW)
     private val border = theme.color(cfg.optString("borderColor", "@bg"), Color.BLACK)
+    private val visited: Set<String> = colors.keys
     private val dot = theme.color(cfg.optString("dotColor", "#FF3B30"), Color.RED)
     private val dotSize = cfg.optDouble("dotSize", 9.0).toFloat()
     private val fillVisited = cfg.optBoolean("fillVisited", true)
@@ -105,7 +106,7 @@ class WorldMapView(
             any = true
             val x = ox + c.label.x * s
             val y = oy + c.label.y * s
-            dotPaint.color = dot
+            dotPaint.color = colors[c.iso] ?: dot
             dotPaint.alpha = ((1f - phase) * 160).toInt()
             canvas.drawCircle(x, y, r * (1f + 1.8f * phase), dotPaint)
             dotPaint.alpha = (190 + 65 * sin(phase * 2 * Math.PI)).toInt().coerceIn(0, 255)
@@ -162,7 +163,7 @@ class WorldMapView(
             any = true
             val x = (w / 2 + (mx(c.label.x - 180.0) - cx) * s).toFloat()
             val y = (h / 2 + (my(84.0 - c.label.y) - cy) * s).toFloat()
-            dotPaint.color = dot
+            dotPaint.color = colors[c.iso] ?: dot
             dotPaint.alpha = ((1f - phase) * 160).toInt()
             canvas.drawCircle(x, y, r * (1f + 1.8f * phase), dotPaint)
             dotPaint.alpha = 235
