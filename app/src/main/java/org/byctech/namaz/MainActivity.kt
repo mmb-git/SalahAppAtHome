@@ -698,7 +698,7 @@ class MainActivity : Activity() {
                 }
                 if (now.isBefore(start) || !now.isBefore(end)) continue
                 val left = Duration.between(now, end).toMinutes() + 1
-                if (left <= settings.warnMinutes) { found = Config.PRAYERS[i] to left; key = "$d-$i" }
+                if (left <= settings.warnMinutes) { found = Names.PRAYERS[i] to left; key = "$d-$i" }
             }
         }
         if (found == null) { wv.visibility = View.GONE; warnKey = ""; return }
