@@ -181,6 +181,7 @@ class MainActivity : Activity() {
         }
 
         AdhanScheduler.schedule(this)
+        RemoteServer.start(this)
         if (Build.VERSION.SDK_INT >= 33 && !settings.hintShown &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -200,6 +201,10 @@ class MainActivity : Activity() {
             return
         }
         Kiosk.sync(this)
+        // Telefondan kaydedilince ekranı hemen yenile
+        RemoteServer.onSaved = {
+            runOnUiThread { if (!isFinishing && AppSettings(this).version != loadedVersion) recreate() }
+        }
         startLightSensor()
         settingsOpened = false
         lastMinute = -1L
@@ -211,6 +216,7 @@ class MainActivity : Activity() {
         super.onPause()
         handler.removeCallbacks(tick)
         handler.removeCallbacks(openSettings)
+        RemoteServer.onSaved = null
         stopLightSensor()
     }
 

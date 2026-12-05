@@ -149,6 +149,22 @@ class SettingsActivity : Activity() {
             }
         }
 
+        /** Telefondan ayar: {enabled, running, url, code} */
+        @JavascriptInterface
+        fun getRemote(): String = RemoteServer.info(this@SettingsActivity)
+
+        @JavascriptInterface
+        fun setRemote(on: Boolean): String {
+            RemoteServer.setEnabled(this@SettingsActivity, on)
+            return RemoteServer.info(this@SettingsActivity)
+        }
+
+        @JavascriptInterface
+        fun newRemoteCode(): String {
+            RemoteServer.newCode(this@SettingsActivity)
+            return RemoteServer.info(this@SettingsActivity)
+        }
+
         @JavascriptInterface
         fun resetTheme() {
             ThemeStore.reset(this@SettingsActivity)

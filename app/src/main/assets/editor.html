@@ -201,6 +201,22 @@
     <div class="hint">Kaydedince tablet "Uygulama sabitlensin mi?" diye sorar, onayla. Sabitlemeyi kaldırmak için bu kutuyu kapatıp kaydet. Ana ekrana dönmek için Ana ekran uygulamasını tekrar değiştirebilirsin.</div>
   </details>
 
+  <details data-sec="uzak" class="app-only"><summary>Telefondan Ayar</summary>
+    <div id="rmTablet">
+      <div class="hint">Tablet ile telefon <b>aynı WiFi'ye</b> bağlıyken bu ayarlar ekranının aynısını telefondan açabilirsin. Telefona bir şey kurmana gerek yok.</div>
+      <label>📱 Telefondan ayara izin ver<input type="checkbox" id="rm_on"></label>
+      <div id="rmBox" style="text-align:center;margin-top:10px">
+        <img id="rmQr" alt="" style="width:180px;height:180px;background:#fff;border-radius:12px;padding:8px;display:none;margin:0 auto 8px">
+        <div class="hint">1. Telefonla QR kodu okut ya da tarayıcıya şunu yaz:</div>
+        <div id="rmUrl" style="font-size:22px;font-weight:bold;color:var(--gold);margin:4px 0 10px;user-select:all"></div>
+        <div class="hint">2. Telefonda şu kodu gir:</div>
+        <div id="rmCode" style="font-size:40px;letter-spacing:12px;font-weight:bold;margin:4px 0"></div>
+        <button onclick="rmApply(Android.newRemoteCode())">🔄 Yeni kod (eski telefonların bağlantısı kopar)</button>
+      </div>
+    </div>
+    <div id="rmPhone" class="hint" style="display:none">Şu an telefondan bağlısın ✅ Kaydet'e basınca tablet hemen güncellenir. Not, ezan ekranı ve yedek gibi bazı işler sadece tabletin kendisinde yapılabilir.</div>
+  </details>
+
   <details data-sec="yedek" class="app-only"><summary>Yedek</summary>
     <div class="hint">Tasarım, ayarlar, slayt resimleri, ayetler, not ve ezan sesi tek dosyada.</div>
     <button onclick="Android.exportBackup()">💾 Yedeği dışa aktar</button>
@@ -975,6 +991,7 @@ const SECTIONS = [
   { id: "takvim", app: 1, t: "Takvim", s: "Google Takvim", ic: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', page: "cal" },
   { id: "kiosk", app: 1, t: "Duvar Modu", s: "Kiosk, ana ekran", ic: '<path d="M3 11l9-7 9 7M5 9.5V21h14V9.5M10 21v-6h4v6"/>', page: "namaz" },
   { id: "not", app: 1, t: "Not", s: "Kalemle yaz", ic: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', act: () => Android.openNote() },
+  { id: "uzak", app: 1, t: "Telefondan Ayar", s: "Aynı WiFi'den", ic: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>', page: "namaz" },
   { id: "yedek", app: 1, t: "Yedek", s: "Dışa aktar, geri yükle", ic: '<path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/>', page: "namaz" },
   { id: "hakkinda", t: "Hakkında", s: "Byctech", ic: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', page: "namaz" },
 ];
@@ -995,6 +1012,7 @@ function openSec(id) {
   hidePrev(); clearTimeout(playT);
   if (c.page) setPage(c.page); else setMode();
   if (id === "harita") loadWorld();
+  if (id === "uzak") rmRender();
   updatePreviewOverlay();
 }
 function goHome() {
@@ -1020,6 +1038,26 @@ function updatePreviewOverlay() {
   }
 }
 function designPage(p) { openSec("design"); setPage(p); }
+// ---------- Telefondan ayar ----------
+function rmApply(txt) {
+  let r = {}; try { r = JSON.parse(txt); } catch (e) {}
+  const on = document.getElementById("rm_on"); on.checked = !!r.enabled;
+  document.getElementById("rmBox").style.display = r.enabled ? "block" : "none";
+  const url = r.url || "", ok = !!url && r.running;
+  document.getElementById("rmUrl").textContent = ok ? url : (r.enabled ? "WiFi bağlantısı yok ya da başlatılamadı" : "");
+  document.getElementById("rmCode").textContent = r.code || "";
+  const q = document.getElementById("rmQr");
+  if (ok) { q.src = "https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=0&data=" + encodeURIComponent(url); q.style.display = "block"; q.onerror = () => q.style.display = "none"; }
+  else q.style.display = "none";
+}
+function rmRender() {
+  const phone = !!window.REMOTE;
+  document.getElementById("rmTablet").style.display = phone ? "none" : "block";
+  document.getElementById("rmPhone").style.display = phone ? "block" : "none";
+  if (phone || !Android.getRemote) return;
+  rmApply(Android.getRemote());
+  document.getElementById("rm_on").onchange = e => rmApply(Android.setRemote(e.target.checked));
+}
 let savedSnap = "";
 function dirty() { return snapState() !== savedSnap; }
 
